@@ -139,7 +139,7 @@ class SumiController extends ChangeNotifier {
 
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw VlessParseException(
-            'Сервер подписки вернул HTTP \${response.statusCode}.',
+            'Сервер подписки вернул HTTP ${response.statusCode}.',
           );
         }
         if (response.bodyBytes.length > 2 * 1024 * 1024) {
