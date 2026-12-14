@@ -116,7 +116,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                   const SizedBox(height: 20),
                   if (controller.coreVersion.isNotEmpty)
                     Text(
-                      'sing-box \${controller.coreVersion}',
+                      'sing-box ${controller.coreVersion}',
                       style: const TextStyle(
                         color: SumiColors.textSecondary,
                         fontSize: 11,
@@ -142,9 +142,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
     final minutes = duration.inMinutes.remainder(60);
     final seconds = duration.inSeconds.remainder(60);
     if (hours > 0) {
-      return '\${hours.toString().padLeft(2, '0')}:\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     }
-    return '\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openImportSheet() async {
@@ -321,7 +321,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '\${server.host}:\${server.port}',
+                        '${server.host}:${server.port}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -360,7 +360,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                           }
                           await controller.selectServer(server.id);
                           messenger.showSnackBar(
-                            SnackBar(content: Text('Выбран сервер: \${server.name}')),
+                            SnackBar(content: Text('Выбран сервер: ${server.name}')),
                           );
                         }
                       },
