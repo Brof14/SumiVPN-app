@@ -8,7 +8,7 @@ import 'package:sumi_vpn/services/vless_uri_parser.dart';
 void main() {
   test('builds a sing-box TUN config for VLESS REALITY and selected DNS', () {
     final server = VlessUriParser.parse(
-      'vless://69edbb80-3e4b-4e08-abb5-2b02896ab0e7@vpn.example.com:443'
+      'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443'
       '?type=ws&security=reality&pbk=publicKey&sid=1234&sni=front.example.com'
       '&fp=chrome&path=%2Fws&host=cdn.example.com#Finland',
     );
