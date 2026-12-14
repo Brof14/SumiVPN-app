@@ -155,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       controller.coreVersion.isEmpty
                           ? 'Ядро sing-box'
-                          : 'Ядро sing-box \${controller.coreVersion}',
+                          : 'Ядро sing-box ${controller.coreVersion}',
                       style: const TextStyle(
                         color: SumiColors.textSecondary,
                         fontSize: 13,
