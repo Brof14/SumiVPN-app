@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sumi_vpn/models/sumi_server.dart';
 import 'package:sumi_vpn/services/vless_uri_parser.dart';
 
 void main() {
