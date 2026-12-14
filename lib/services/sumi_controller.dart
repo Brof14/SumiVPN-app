@@ -158,6 +158,13 @@ class SumiController extends ChangeNotifier {
       final existing = _servers.map((server) => server.id).toSet();
       final added = parsed.where((server) => !existing.contains(server.id)).toList();
 
+      // The first imported VLESS UUID is also shown as the local account ID.
+      // It is not sent to a provider and does not prove a subscription.
+      if (_accountId.isEmpty && parsed.isNotEmpty) {
+        _accountId = parsed.first.uuid;
+        await _storage.write(key: _accountIdKey, value: _accountId);
+      }
+
       if (added.isNotEmpty) {
         _servers = [..._servers, ...added];
         _selectedServerId ??= added.first.id;
