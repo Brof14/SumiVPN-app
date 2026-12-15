@@ -23,7 +23,7 @@ class SingBoxConfigBuilder {
     if (security == 'tls' || security == 'reality') {
       final sni = server.parameter(
         'sni',
-        server.parameter('serverName', server.host),
+        server.parameter('servername', server.host),
       );
       final tls = <String, dynamic>{
         'enabled': true,
@@ -43,7 +43,7 @@ class SingBoxConfigBuilder {
             .toList();
       }
 
-      final insecure = server.parameter('allowInsecure').toLowerCase();
+      final insecure = server.parameter('allowinsecure').toLowerCase();
       if (insecure == '1' || insecure == 'true') {
         tls['insecure'] = true;
       }
@@ -53,11 +53,11 @@ class SingBoxConfigBuilder {
           'enabled': true,
           'public_key': server.parameter(
             'pbk',
-            server.parameter('publicKey'),
+            server.parameter('publickey'),
           ),
           'short_id': server.parameter(
             'sid',
-            server.parameter('shortId'),
+            server.parameter('shortid'),
           ),
         };
       }
@@ -156,7 +156,7 @@ class SingBoxConfigBuilder {
       case 'grpc':
         return {
           'type': 'grpc',
-          if (server.parameter('serviceName').isNotEmpty)
+          if (server.parameter('servicename').isNotEmpty)
             'service_name': server.parameter('serviceName')
           else if (server.parameter('service_name').isNotEmpty)
             'service_name': server.parameter('service_name'),
