@@ -66,7 +66,7 @@ jobs:
   lockfile:
     name: Commit dependency lockfile
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, singbox-integration]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -93,6 +93,47 @@ jobs:
           git add pubspec.lock
           git commit -m "build: pin resolved Flutter dependencies"
           git push
+
+
+  singbox-integration:
+    name: Validate native sing-box configuration on Android
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          version: "3.50.3"
+          cache: true
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test sing-box config on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: flutter test integration_test/singbox_config_test.dart -d emulator-5554
 
   release:
     name: Sign and publish Android APKs
