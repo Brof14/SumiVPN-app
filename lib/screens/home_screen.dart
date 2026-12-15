@@ -224,10 +224,8 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                             ),
                           ),
                         );
-                      } catch (error) {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
+                      } catch (_) {
+                        // The home screen displays the controller's error banner.
                       }
                     },
                     style: FilledButton.styleFrom(
@@ -351,10 +349,15 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                 false;
                             if (!change) return;
                           }
-                          await controller.selectServer(server.id);
-                          messenger.showSnackBar(
-                            SnackBar(content: Text('Выбран сервер: ${server.name}')),
-                          );
+                          final selected =
+                              await controller.selectServer(server.id);
+                          if (selected) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('Выбран сервер: ${server.name}'),
+                              ),
+                            );
+                          }
                         }
                       },
                     );
