@@ -77,8 +77,8 @@ keytool -genkeypair -v \
 Публикация:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.0.1
+git push origin v0.0.1
 ```
 
 Workflow собирает отдельно APK для ARM64 и ARMv7, вычисляет SHA-256 и прикладывает файлы к GitHub Release. Без всех четырёх secrets релизный job завершится ошибкой, а не опубликует APK с временной debug-подписью.
