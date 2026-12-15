@@ -7,6 +7,7 @@ class ParsedSubscriptionDocument {
     required this.content,
     required this.title,
     required this.hasTitleMetadata,
+    required this.hasUpdateIntervalDirective,
     required this.uploadBytes,
     required this.downloadBytes,
     required this.totalBytes,
@@ -29,6 +30,7 @@ class ParsedSubscriptionDocument {
   final String content;
   final String title;
   final bool hasTitleMetadata;
+  final bool hasUpdateIntervalDirective;
   final int uploadBytes;
   final int downloadBytes;
   final int totalBytes;
@@ -66,7 +68,9 @@ class ParsedSubscriptionDocument {
       totalBytes: hasUserInfo ? totalBytes : previous?.totalBytes ?? 0,
       hasUserInfo: hasUserInfo || (previous?.hasUserInfo ?? false),
       expiresAt: hasUserInfo ? expiresAt : previous?.expiresAt,
-      updateIntervalHours: updateIntervalHours,
+      updateIntervalHours: hasUpdateIntervalDirective
+          ? updateIntervalHours
+          : previous?.updateIntervalHours ?? updateIntervalHours,
       webPageUrl: webPageUrl ?? previous?.webPageUrl,
       supportUrl: supportUrl ?? previous?.supportUrl,
       announcement: hasAnnouncementDirective ? announcement : previous?.announcement,
@@ -160,6 +164,9 @@ class SubscriptionResponseParser {
         normalizedHeaders.containsKey('profile-title') ||
         directives.containsKey('profile-title') ||
         normalizedHeaders.containsKey('content-disposition');
+    final hasUpdateIntervalDirective =
+        normalizedHeaders.containsKey('profile-update-interval') ||
+        directives.containsKey('profile-update-interval');
     final titleValue = _optionalText(
           _decodeMetadataValue(value('profile-title')),
           maxLength: 25,
@@ -184,6 +191,7 @@ class SubscriptionResponseParser {
               ) ??
               sourceUrl.host,
       hasTitleMetadata: hasTitleMetadata,
+      hasUpdateIntervalDirective: hasUpdateIntervalDirective,
       uploadBytes: usage['upload'] ?? 0,
       downloadBytes: usage['download'] ?? 0,
       totalBytes: usage['total'] ?? 0,
