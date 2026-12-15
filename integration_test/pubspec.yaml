@@ -1,0 +1,23 @@
+name: sumi_vpn_integration_test
+description: Native Android integration tests for SumiVPN.
+publish_to: 'none'
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sumi_vpn:
+    path: ..
+  flutter_singbox_client:
+    git:
+      url: https://github.com/amir-zr/flutter_singbox_client.git
+      ref: c8538b7bd3eca2d8618fc5dae495215cc535a9e4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
