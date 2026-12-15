@@ -57,9 +57,23 @@ jobs:
           cache: false
 
       - name: Set up Android NDK
+        id: setup-ndk
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r28
+          link-to-sdk: true
+
+      - name: Pin Android NDK for sing-box
+        env:
+          NDK_PATH: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          test -d "$NDK_PATH"
+          test -f "$NDK_PATH/source.properties"
+          grep -Eq 'Pkg.Revision = 28\\.' "$NDK_PATH/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "Using Android NDK: $NDK_PATH"
+          grep 'Pkg.Revision' "$NDK_PATH/source.properties"
 
       - name: Cache sing-box Go modules and build cache
         uses: actions/cache@v4
