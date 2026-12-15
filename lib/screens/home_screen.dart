@@ -82,14 +82,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final compact = constraints.maxHeight < 760;
+                    final compact = constraints.maxHeight < 900;
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 520),
                         child: SingleChildScrollView(
                           padding: EdgeInsets.fromLTRB(
                             22,
-                            compact ? 24 : 40,
+                            compact ? 28 : 62,
                             22,
                             52,
                           ),
@@ -99,12 +99,12 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                 onNotifications: _openNotifications,
                                 onSettings: _openSettings,
                               ),
-                              SizedBox(height: compact ? 22 : 28),
+                              SizedBox(height: compact ? 24 : 54),
                               _ServerSelector(
                                 server: server,
                                 onTap: _openServerPicker,
                               ),
-                              SizedBox(height: compact ? 60 : 82),
+                              SizedBox(height: compact ? 80 : 124),
                               _PowerButton(
                                 connected: controller.connected,
                                 busy: controller.busy || controller.transitioning,
@@ -113,9 +113,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                     ? _openServerPicker
                                     : controller.toggleConnection,
                               ),
-                              SizedBox(height: compact ? 22 : 28),
+                              SizedBox(height: compact ? 24 : 54),
                               _ConnectionStatus(controller: controller),
-                              const SizedBox(height: 7),
+                              SizedBox(height: compact ? 10 : 32),
                               if (controller.connected)
                                 Text(
                                   _formatDuration(
@@ -158,7 +158,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                   onDismiss: controller.clearError,
                                 ),
                               ],
-                              SizedBox(height: compact ? 48 : 70),
+                              SizedBox(height: compact ? 70 : 140),
                               _BestServers(
                                 servers: controller.servers,
                                 selectedServerId: server?.id,
@@ -693,8 +693,8 @@ class _ServerSelector extends StatelessWidget {
         child: Stack(
           children: [
             Container(
-              height: 72,
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+              height: 106,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
                 color: SumiColors.surface,
                 borderRadius: BorderRadius.circular(23),
@@ -792,8 +792,8 @@ class _PowerButton extends StatelessWidget {
         onTap: busy ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
-          width: 160,
-          height: 160,
+          width: 230,
+          height: 230,
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -901,6 +901,25 @@ class _BestServers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final choices = servers.take(3).toList();
+    final selectedServer = servers.where(
+      (server) => server.id == selectedServerId,
+    );
+    if (selectedServer.isNotEmpty &&
+        !choices.any((server) => server.id == selectedServerId)) {
+      if (choices.length == 3) {
+        choices[2] = selectedServer.first;
+      } else {
+        choices.add(selectedServer.first);
+      }
+    }
+    final selectedIndex = choices.indexWhere(
+      (server) => server.id == selectedServerId,
+    );
+    if (choices.length == 3 && selectedIndex >= 0 && selectedIndex != 1) {
+      final currentMiddle = choices[1];
+      choices[1] = choices[selectedIndex];
+      choices[selectedIndex] = currentMiddle;
+    }
     return Column(
       children: [
         Row(
@@ -938,7 +957,7 @@ class _BestServers extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var index = 0; index < choices.length; index++) ...[
-                if (index > 0) const SizedBox(width: 26),
+                
                 _BestServerItem(
                   server: choices[index],
                   selected: choices[index].id == selectedServerId,
@@ -970,13 +989,13 @@ class _BestServerItem extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 74,
+        width: 96,
         child: Column(
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              width: selected ? 66 : 52,
-              height: selected ? 66 : 52,
+              width: selected ? 96 : 52,
+              height: selected ? 96 : 52,
               padding: EdgeInsets.all(selected ? 3 : 1),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -997,7 +1016,7 @@ class _BestServerItem extends StatelessWidget {
               ),
               child: _CountryFlag(
                 country: country,
-                size: selected ? 60 : 48,
+                size: selected ? 90 : 48,
               ),
             ),
             const SizedBox(height: 11),
@@ -1040,7 +1059,7 @@ class _SubscriptionCard extends StatelessWidget {
         ? 'Данные о трафике не предоставлены'
         : subscription.hasTrafficLimit
             ? '${_formatBytes(subscription.usedBytes)} из ${_formatBytes(subscription.totalBytes)}'
-            : 'Безлимитный трафик';
+            : 'Использовано ${_formatBytes(subscription.usedBytes)} · безлимит';
     final expiryText = subscription.expiresAt == null
         ? 'Срок действия не указан'
         : subscription.isExpired
