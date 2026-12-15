@@ -114,14 +114,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  if (controller.coreVersion.isNotEmpty)
-                    Text(
-                      'sing-box ${controller.coreVersion}',
-                      style: const TextStyle(
-                        color: SumiColors.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -132,7 +124,8 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
   }
 
   String _connectionLabel(SumiController state) {
-    if (state.transitioning || state.busy) return 'Подключение';
+    if (state.connecting) return 'Подключение';
+    if (state.disconnecting) return 'Отключение';
     if (state.connected) return 'Подключено';
     return state.selectedServer == null ? 'Добавьте ключ для начала' : 'Отключено';
   }
