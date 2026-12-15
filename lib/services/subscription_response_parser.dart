@@ -47,7 +47,7 @@ class ParsedSubscriptionDocument {
           hasUserInfo ? downloadBytes : previous?.downloadBytes ?? 0,
       totalBytes: hasUserInfo ? totalBytes : previous?.totalBytes ?? 0,
       hasUserInfo: hasUserInfo || (previous?.hasUserInfo ?? false),
-      expiresAt: expiresAt ?? previous?.expiresAt,
+      expiresAt: hasUserInfo ? expiresAt : previous?.expiresAt,
       updateIntervalHours: updateIntervalHours,
       webPageUrl: webPageUrl ?? previous?.webPageUrl,
       supportUrl: supportUrl ?? previous?.supportUrl,
@@ -128,7 +128,7 @@ class SubscriptionResponseParser {
       totalBytes: usage['total'] ?? 0,
       hasUserInfo: usageValue.isNotEmpty,
       expiresAt: expiresAt,
-      updateIntervalHours: updateInterval.clamp(1, 168),
+      updateIntervalHours: updateInterval.clamp(1, 168).toInt(),
       webPageUrl: _optionalUrl(value('profile-web-page-url')),
       supportUrl: _optionalUrl(value('support-url')),
       announcement: _optionalText(
