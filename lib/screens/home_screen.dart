@@ -378,7 +378,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                               ),
                             ),
                             subtitle: Text(
-                              '${server.host}:${server.port}',
+                              _formatServerAddress(server),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -606,6 +606,11 @@ class _Header extends StatelessWidget {
   }
 }
 
+String _formatServerAddress(SumiServer server) {
+  final host = server.host.contains(':') ? '[${server.host}]' : server.host;
+  return '$host:${server.port}';
+}
+
 String _serverCountLabel(int count) {
   final lastTwo = count % 100;
   final lastDigit = count % 10;
@@ -682,7 +687,7 @@ class _ServerSelector extends StatelessWidget {
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : '${server?.host ?? ''}:${server?.port ?? ''} · ${_serverCountLabel(count)}',
+                          : '${_formatServerAddress(server!)} · ${_serverCountLabel(count)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
