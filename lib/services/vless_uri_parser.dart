@@ -149,9 +149,13 @@ class VlessUriParser {
     }
 
     final parameters = Map<String, String>.fromEntries(
-      uri.queryParameters.entries.map(
-        (entry) => MapEntry(entry.key.toLowerCase(), entry.value),
-      ),
+      uri.queryParameters.entries.map((entry) {
+        final key = entry.key.toLowerCase();
+        final value = const {'security', 'type', 'flow'}.contains(key)
+            ? entry.value.toLowerCase()
+            : entry.value;
+        return MapEntry(key, value);
+      }),
     );
 
     final security = (parameters['security'] ?? 'none').toLowerCase();
