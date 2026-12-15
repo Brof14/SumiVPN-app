@@ -26,17 +26,31 @@ void main() {
           'REQUIRE_STABLE_SINGBOX_CORE',
           defaultValue: false,
         );
-        final versionParts = coreVersion.trim().split('.');
-        final isStableSemanticVersion = versionParts.length == 3 &&
-            versionParts.every((part) => int.tryParse(part) != null);
-        if (requireStableCore && !isStableSemanticVersion) {
+        const expectedCoreVersion = String.fromEnvironment(
+          'EXPECTED_SINGBOX_VERSION',
+        );
+        if (requireStableCore && expectedCoreVersion.isEmpty) {
           throw StateError(
-            'Release requires a stable sing-box semantic version; '
-            'found "$coreVersion".',
+            'CI must provide EXPECTED_SINGBOX_VERSION from the built AAR.',
+          );
+        }
+        if (requireStableCore && coreVersion.trim() != expectedCoreVersion) {
+          throw StateError(
+            'Expected sing-box $expectedCoreVersion, found "$coreVersion".',
           );
         }
 
         const cases = <({String label, String link, SumiDns dns})>[
+          (
+            label: 'VLESS TCP without TLS',
+            link: 'vless://00000000-0000-4000-8000-000000000008@vpn.example.com:443?type=tcp&security=none#TCP',
+            dns: SumiDns.cloudflare,
+          ),
+          (
+            label: 'VLESS TLS / TCP with packetaddr',
+            link: 'vless://00000000-0000-4000-8000-000000000009@vpn.example.com:443?type=tcp&security=tls&sni=cdn.example.com&packet_encoding=packetaddr#PacketAddr',
+            dns: SumiDns.google,
+          ),
           (
             label: 'VLESS TLS / TCP',
             link: 'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443?type=tcp&security=tls&sni=cdn.example.com&fp=chrome#TLS-TCP',
