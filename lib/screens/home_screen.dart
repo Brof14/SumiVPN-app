@@ -85,30 +85,35 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final compact = constraints.maxHeight < 900;
+                    final scale =
+                        (constraints.maxWidth / 576).clamp(0.72, 1.0).toDouble();
+                    final compact = constraints.maxHeight < 900 * scale;
                     return Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
+                        constraints: const BoxConstraints(maxWidth: 576),
                         child: SingleChildScrollView(
                           padding: EdgeInsets.fromLTRB(
-                            22,
-                            compact ? 28 : 62,
-                            22,
-                            52,
+                            22 * scale,
+                            (compact ? 28 : 62) * scale,
+                            22 * scale,
+                            52 * scale,
                           ),
                           child: Column(
                             children: [
                               _Header(
+                                scale: scale,
                                 onNotifications: _openNotifications,
                                 onSettings: _openSettings,
                               ),
-                              SizedBox(height: compact ? 24 : 54),
+                              SizedBox(height: (compact ? 24 : 54) * scale),
                               _ServerSelector(
+                                scale: scale,
                                 server: server,
                                 onTap: _openServerPicker,
                               ),
-                              SizedBox(height: compact ? 80 : 124),
+                              SizedBox(height: (compact ? 80 : 124) * scale),
                               _PowerButton(
+                                size: 230 * scale,
                                 connected: controller.connected,
                                 busy: controller.busy || controller.transitioning,
                                 enabled: server != null,
@@ -116,9 +121,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                     ? _openServerPicker
                                     : controller.toggleConnection,
                               ),
-                              SizedBox(height: compact ? 24 : 54),
+                              SizedBox(height: (compact ? 24 : 54) * scale),
                               _ConnectionStatus(controller: controller),
-                              SizedBox(height: compact ? 10 : 32),
+                              SizedBox(height: (compact ? 10 : 32) * scale),
                               if (controller.connected)
                                 Text(
                                   _formatDuration(
@@ -161,8 +166,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                   onDismiss: controller.clearError,
                                 ),
                               ],
-                              SizedBox(height: compact ? 70 : 140),
+                              SizedBox(height: (compact ? 70 : 140) * scale),
                               _BestServers(
+                                scale: scale,
                                 servers: controller.servers,
                                 selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
