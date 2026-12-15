@@ -179,6 +179,14 @@ class VlessUriParser {
       );
     }
 
+    final packetEncoding = parameters['packet_encoding'];
+    if (packetEncoding != null &&
+        !{'', 'packetaddr', 'xudp'}.contains(packetEncoding)) {
+      throw const VlessParseException(
+        'Указан неподдерживаемый VLESS packet encoding.',
+      );
+    }
+
     if (security == 'reality' &&
         (parameters['pbk'] ?? parameters['publickey'] ?? '').isEmpty) {
       throw const VlessParseException(
