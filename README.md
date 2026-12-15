@@ -56,6 +56,8 @@ flutter build apk --release --split-per-abi
 
 GitHub Actions собирает стабильный Android AAR sing-box из закреплённого upstream commit, затем использует этот же артефакт в анализе, unit-тестах, Android Emulator и сборке APK. На push/PR собираются ARM64 debug и ARMv7/ARM64 release preflight APK; релиз создаётся только для тега `vX.Y.Z`, после повторной проверки stable core, field-test approval и подписи. Версия приложения берётся из тега, `versionCode` — из номера workflow run.
 
+Для проверки на физическом телефоне CI также подписывает preflight APK временным тестовым ключом, который создаётся заново для каждого запуска. Артефакт `sumi-preflight-apks` содержит ARM64 и ARMv7 APK и SHA-256. Это **не production-подпись**: тестовый APK нельзя обновить production APK. Перед установкой production-версии удали тестовую сборку; затем установи релиз, подписанный постоянным keystore проекта.
+
 Перед первым релизом создай отдельный release keystore локально. Пример для JDK 17:
 
 ```bash
