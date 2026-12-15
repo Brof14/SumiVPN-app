@@ -72,22 +72,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 30),
               const _SectionTitle('Профиль'),
               TextFormField(
-                key: ValueKey(controller.accountId),
-                initialValue: controller.accountId,
+                key: ValueKey(controller.profileUuid),
+                initialValue: controller.profileUuid,
                 readOnly: true,
                 maxLength: 128,
                 decoration: InputDecoration(
                   labelText: 'UUID профиля',
                   hintText: 'Появится после добавления ключа',
                   counterText: '',
-                  suffixIcon: controller.accountId.isEmpty
+                  suffixIcon: controller.profileUuid.isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Скопировать UUID',
                           icon: const Icon(Icons.copy_rounded),
                           onPressed: () async {
                             await Clipboard.setData(
-                              ClipboardData(text: controller.accountId),
+                              ClipboardData(text: controller.profileUuid),
                             );
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
