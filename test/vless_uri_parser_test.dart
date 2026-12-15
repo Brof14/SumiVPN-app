@@ -57,7 +57,7 @@ void main() {
 
     test('decodes URL-safe base64 subscriptions', () {
       const links =
-          'vless://00000000-0000-4000-8000-000000000001@a.example:443#A\\n'
+          'vless://00000000-0000-4000-8000-000000000001@a.example:443#A\n'
           'vless://00000000-0000-4000-8000-000000000001@b.example:443#B';
       final encoded = base64Url.encode(utf8.encode(links)).replaceAll('=', '');
 
