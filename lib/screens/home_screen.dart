@@ -462,6 +462,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                               _SubscriptionCard(
                                 subscription: subscription,
                                 enabled: !controller.busy,
+                                refreshEnabled: !controller.busy &&
+                                    !controller.connected &&
+                                    !controller.transitioning,
                                 onRefresh: () async {
                                   await controller.refreshSubscription(
                                     subscription.id,
@@ -1066,12 +1069,14 @@ class _SubscriptionCard extends StatelessWidget {
   const _SubscriptionCard({
     required this.subscription,
     required this.enabled,
+    required this.refreshEnabled,
     required this.onRefresh,
     required this.onRemove,
   });
 
   final SumiSubscription subscription;
   final bool enabled;
+  final bool refreshEnabled;
   final Future<void> Function() onRefresh;
   final VoidCallback onRemove;
 
@@ -1113,9 +1118,11 @@ class _SubscriptionCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Обновить подписку',
+                tooltip: refreshEnabled
+                    ? 'Обновить подписку'
+                    : 'Отключите VPN для обновления',
                 visualDensity: VisualDensity.compact,
-                onPressed: enabled ? onRefresh : null,
+                onPressed: refreshEnabled ? onRefresh : null,
                 icon: const Icon(
                   Icons.refresh_rounded,
                   color: SumiColors.primary,
