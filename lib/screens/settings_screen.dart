@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/sumi_server.dart';
 import '../services/sumi_controller.dart';
@@ -88,47 +89,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const _SectionTitle('Аккаунт'),
               TextField(
                 controller: _accountIdController,
-                autocorrect: false,
-                enableSuggestions: false,
+                readOnly: true,
                 maxLength: 128,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'ID аккаунта',
-                  hintText: 'UUID или ID от провайдера',
+                  hintText: 'Появится после добавления ключа',
                   counterText: '',
+                  suffixIcon: controller.accountId.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Скопировать ID',
+                          icon: const Icon(Icons.copy_rounded),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: controller.accountId),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('ID скопирован.')),
+                            );
+                          },
+                        ),
                 ),
               ),
               const SizedBox(height: 8),
               const Text(
-                'ID хранится только на устройстве. В этой версии он не отправляется провайдеру и не подтверждает подписку.',
+                'ID автоматически берётся из UUID первого VLESS-ключа. Он хранится на устройстве и не используется для входа или проверки подписки у провайдера.',
                 style: TextStyle(
                   color: SumiColors.textSecondary,
                   fontSize: 12,
                   height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: () async {
-                    try {
-                      await controller.saveAccountId(_accountIdController.text);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('ID сохранён на устройстве.')),
-                      );
-                    } catch (error) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(error.toString())),
-                      );
-                    }
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: SumiColors.purple,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Сохранить'),
                 ),
               ),
               const SizedBox(height: 30),
