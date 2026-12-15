@@ -56,6 +56,7 @@ class VlessUriParser {
 
     final servers = <SumiServer>[];
     final seen = <String>{};
+    String? firstVlessError;
 
     for (final rawLine in lines) {
       final line = rawLine.trim();
@@ -70,9 +71,10 @@ class VlessUriParser {
       final SumiServer server;
       try {
         server = parse(line);
-      } on VlessParseException {
+      } on VlessParseException catch (error) {
         // A subscription may contain comments or entries for other protocols.
         // Valid VLESS entries are still imported; invalid entries are skipped.
+        firstVlessError ??= error.message;
         continue;
       }
 
@@ -87,8 +89,9 @@ class VlessUriParser {
     }
 
     if (servers.isEmpty) {
-      throw const VlessParseException(
-        'Не удалось найти корректный VLESS-ключ. Проверьте ссылку и попробуйте ещё раз.',
+      throw VlessParseException(
+        firstVlessError ??
+            'Не удалось найти корректный VLESS-ключ. Проверьте ссылку и попробуйте ещё раз.',
       );
     }
     return servers;
