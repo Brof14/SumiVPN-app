@@ -228,6 +228,7 @@ jobs:
           PY
           cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
           flutter pub get
+          bash tool/patch_flutter_singbox_client.sh
           flutter analyze --no-pub integration_test
 
       - name: Download stable sing-box AAR
@@ -349,6 +350,7 @@ jobs:
         run: |
           cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
           flutter pub get --enforce-lockfile
+          bash tool/patch_flutter_singbox_client.sh
           PLUGIN_AAR="$(find "$HOME/.pub-cache/git/checkouts" -type f -path '*/android/libs/libbox.aar' -print -quit)"
           test -n "$PLUGIN_AAR"
           EXPECTED_SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/sumi-singbox/SHA256SUMS.txt")"
