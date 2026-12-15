@@ -8,7 +8,7 @@
 - Импорт HTTPS-ссылок подписки, содержащих VLESS share links.
 - Выбор сохранённого сервера и подключение через Android `VpnService`.
 - Выбор DNS: Cloudflare, Google или AdGuard. Новое значение применяется при следующем подключении.
-- Локальное поле ID аккаунта. Оно не выполняет вход и не подтверждает подписку: для серверной авторизации нужен API провайдера.
+- UUID выбранного VLESS-профиля отображается в настройках как ID аккаунта. Это локальная привязка к ключу, а не вход в аккаунт провайдера и не проверка подписки.
 - Сохранение импортированных ключей и ID в Android encrypted storage.
 - Реальное состояние VPN и таймер сессии из событий sing-box, а не имитация подключения.
 
@@ -26,7 +26,6 @@
 - Android 7.0 / API 24 или новее.
 - Flutter 3.50.3 (версия закреплена в CI), Dart из этой поставки.
 - Android SDK и JDK 17.
-- JDK 17 для Android-сборки.
 
 ## Запуск локально
 
@@ -42,6 +41,8 @@ Release APK:
 ```bash
 flutter build apk --release --split-per-abi
 ```
+
+Без настроенного release keystore локальная release-сборка не предназначена для распространения. Подписанные APK для пользователей публикуются через GitHub Actions после настройки четырёх secrets ниже.
 
 ## Релизная подпись
 
@@ -63,7 +64,7 @@ keytool -genkeypair -v \
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\sumi-release.jks")) |
-  Set-Content -NoNewline ".\\sumi-release.jks.base64"
+  Set-Content -Encoding ascii -NoNewline ".\\sumi-release.jks.base64"
 ```
 
 В GitHub открой Settings → Secrets and variables → Actions и создай repository secrets:
@@ -93,6 +94,7 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, вычис
 ## Структура
 
 - `lib/` — приложение, модели, VLESS parser и генератор sing-box config.
-- `test/` — unit tests parser/config.
+- `test/` — unit-тесты парсера и генератора конфигурации.
+- `integration_test/` — проверка конфигураций на нативном sing-box в Android Emulator.
 - `.github/workflows/` — CI, сборка APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.
