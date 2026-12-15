@@ -87,6 +87,35 @@ if [[ "$ACTUAL_COMMIT" != "$SINGBOX_COMMIT" ]]; then
   exit 1
 fi
 
+# SumiVPN ships VLESS only. Keep the upstream libbox bridge and Android TUN
+# platform services, but exclude unrelated proxy products that pull in
+# Cronet/Naive, Tailscale, OpenVPN, OpenConnect, Clash API and USB/IP.
+BUILD_FILE="$SINGBOX_DIR/cmd/internal/build_libbox/main.go"
+python3 - "$BUILD_FILE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+core_index = [
+    index for index, line in enumerate(lines)
+    if line.strip().startswith('sharedTags = append(sharedTags, "with_gvisor"')
+]
+tailscale_index = [
+    index for index, line in enumerate(lines)
+    if line.strip().startswith('sharedTags = append(sharedTags, "with_tailscale"')
+]
+if len(core_index) != 1 or len(tailscale_index) != 1:
+    raise SystemExit("Unexpected upstream libbox build-tag layout; refusing an unsafe patch.")
+
+lines[core_index[0]] = (
+    '\tsharedTags = append(sharedTags, "with_gvisor", "with_quic", '
+    '"with_utls", "badlinkname", "tfogo_checklinkname0")'
+)
+del lines[tailscale_index[0]]
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+
 go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12
 go install github.com/sagernet/gomobile/cmd/gobind@v0.1.12
 "$(go env GOPATH)/bin/gomobile" init
