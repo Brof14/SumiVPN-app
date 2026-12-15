@@ -693,8 +693,8 @@ class _ServerSelector extends StatelessWidget {
         child: Stack(
           children: [
             Container(
-              height: 82,
-              padding: const EdgeInsets.fromLTRB(18, 13, 18, 12),
+              height: 96,
+              padding: const EdgeInsets.fromLTRB(18, 15, 18, 14),
               decoration: BoxDecoration(
                 color: SumiColors.surface,
                 borderRadius: BorderRadius.circular(23),
@@ -792,8 +792,8 @@ class _PowerButton extends StatelessWidget {
         onTap: busy ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
-          width: 184,
-          height: 184,
+          width: 220,
+          height: 220,
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -1743,6 +1743,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFF1BF00),
           Rect.fromLTWH(0, size.height * 0.25, size.width, size.height * 0.5),
         );
+        break;
       case 'it':
         rect(const Color(0xFFCE2B37), bounds);
         rect(
@@ -1753,6 +1754,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFF009246),
           Rect.fromLTWH(0, 0, size.width / 3, size.height),
         );
+        break;
       default:
         rect(const Color(0xFF393347), bounds);
         canvas.drawCircle(
