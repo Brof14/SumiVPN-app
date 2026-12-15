@@ -162,9 +162,11 @@ new_methods = """    override fun cancelNotification(identifier: String, typeID:
 
     override fun sendNotification(notification: Notification) {}
 }"""
-if marker in source:
+if new_methods in source:
+    pass
+elif marker in source:
     source = source.replace(marker, new_methods, 1)
-elif new_methods not in source:
+else:
     raise SystemExit(
         "Unexpected BoxPlatformInterface layout; refusing to patch the "
         "sing-box platform bridge."
@@ -196,9 +198,11 @@ replacement = """    override fun writeDebugMessage(message: String?) {
         )
     }
 }"""
-if marker in source:
+if replacement in source:
+    pass
+elif marker in source:
     source = source.replace(marker, replacement, 1)
-elif replacement not in source:
+else:
     raise SystemExit(
         "Unexpected BoxService CommandServerHandler layout; refusing an unsafe patch."
     )
