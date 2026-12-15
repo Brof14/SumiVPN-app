@@ -121,5 +121,6 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, прове
 - `test/` — unit-тесты парсера и генератора конфигурации.
 - `integration_test/` — проверки встроенного sing-box в Android Emulator. CI запускает их в изолированной временной копии приложения с тем же Android host project. Зависимость `integration_test` намеренно не добавлена в production `pubspec.yaml`: она регистрирует тестовый Android-плагин, который не должен попадать в релизный APK. Тесты проверяют принятие конфигураций ядром, но не подтверждают подключение к реальному VPN-серверу.
 - `tool/build_android_singbox.sh` — сборка закреплённого стабильного Android `libbox.aar`.
+- `tool/patch_flutter_singbox_android.sh` — идемпотентный Android adapter для стабильного sing-box API; неиспользуемые Tailscale SSH, platform shell и bridge отключены.
 - `.github/workflows/` — CI, сборка нативного ядра, APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.

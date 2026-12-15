@@ -12,9 +12,11 @@ See [LICENSE](LICENSE).
 SumiVPN applies documented, build-time source changes to the pinned plugin
 checkout using `tool/patch_flutter_singbox_android.sh` (modified by SumiVPN
 on 2026-12-15). The patch updates the Android DNS bridge to the current
-sing-box `StringIterator` API and emits the VPN `STOPPING` state immediately
-when a disconnect is requested. The patch script is part of this repository;
-the upstream Git commit remains unchanged.
+sing-box `StringIterator` API, emits the VPN `STOPPING` state immediately
+when a disconnect is requested, and explicitly disables unused Tailscale SSH,
+platform shell and platform bridge capabilities that are not part of SumiVPN.
+The patch script is part of this repository; the upstream Git commit remains
+unchanged.
 
 ## sing-box
 

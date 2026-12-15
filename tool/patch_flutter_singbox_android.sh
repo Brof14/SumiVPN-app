@@ -103,4 +103,107 @@ elif new not in source:
 path.write_text(source, encoding="utf-8")
 PY
 
-echo "Patched Android service state to report STOPPING immediately on disconnect."
+PLATFORM_FILE="$PLUGIN_DIR/android/src/main/kotlin/dev/amirzr/singbox/platform/BoxPlatformInterface.kt"
+test -s "$PLATFORM_FILE"
+
+python3 - "$PLATFORM_FILE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+source = source.replace("import android.os.Build\n", "")
+
+legacy_methods = [
+    "    override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q\n",
+    "    override fun systemCertificates(): StringIterator = EmptyStringIterator()\n",
+]
+for method in legacy_methods:
+    source = source.replace(method, "")
+
+legacy_iterator = """private class EmptyStringIterator : StringIterator {
+    override fun len(): Int = 0
+    override fun hasNext(): Boolean = false
+    override fun next(): String = ""
+}
+
+"""
+source = source.replace(legacy_iterator, "")
+
+marker = "    override fun sendNotification(notification: Notification) {}\n}"
+new_methods = """    override fun cancelNotification(identifier: String, typeID: Int) {}
+
+    override fun checkPlatformShell() {}
+
+    override fun createBridge(options: BridgeOptions): BridgeSession? = null
+
+    override fun lookupSFTPServer(): String = ""
+
+    override fun lookupUser(username: String): PlatformUser? = null
+
+    override fun openShellSession(
+        user: PlatformUser,
+        command: String,
+        environ: StringIterator,
+        term: String,
+        rows: Int,
+        cols: Int,
+    ): ShellSession? = null
+
+    override fun readSystemSSHHostKey(): String = ""
+
+    override fun tailscaleHostname(): String = ""
+
+    override fun underAppStore(): Boolean = false
+
+    override fun usePlatformBridge(): Boolean = false
+
+    override fun usePlatformShell(): Boolean = false
+
+    override fun sendNotification(notification: Notification) {}
+}"""
+if marker in source:
+    source = source.replace(marker, new_methods, 1)
+elif new_methods not in source:
+    raise SystemExit(
+        "Unexpected BoxPlatformInterface layout; refusing to patch the "
+        "sing-box platform bridge."
+    )
+
+path.write_text(source, encoding="utf-8")
+PY
+
+BOX_SERVICE_FILE="$PLUGIN_DIR/android/src/main/kotlin/dev/amirzr/singbox/service/BoxService.kt"
+test -s "$BOX_SERVICE_FILE"
+
+python3 - "$BOX_SERVICE_FILE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = """    override fun writeDebugMessage(message: String?) {
+        Log.d("sing-box", message ?: "")
+    }
+}"""
+replacement = """    override fun writeDebugMessage(message: String?) {
+        Log.d("sing-box", message ?: "")
+    }
+
+    override fun connectSSHAgent(): Int {
+        throw UnsupportedOperationException(
+            "SSH agent forwarding is not supported by this Android VPN client."
+        )
+    }
+}"""
+if marker in source:
+    source = source.replace(marker, replacement, 1)
+elif replacement not in source:
+    raise SystemExit(
+        "Unexpected BoxService CommandServerHandler layout; refusing an unsafe patch."
+    )
+
+path.write_text(source, encoding="utf-8")
+PY
+
+echo "Patched the Android bridge for sing-box 1.14.x: VPN state, DNS iterator, and unused platform capabilities."
