@@ -433,11 +433,14 @@ class SumiController extends ChangeNotifier {
   }
 
   @override
+  @override
   void dispose() {
     _durationTicker?.cancel();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    _subscriptions.clear();
+    unawaited(_client.dispose());
     super.dispose();
   }
 }
