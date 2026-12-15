@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_version.dart';
+
 import '../models/sumi_server.dart';
 import '../services/sumi_controller.dart';
 import '../theme/sumi_colors.dart';
@@ -119,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'SumiVPN · 0.0.1',
+                      'SumiVPN · $appVersion',
                       style: TextStyle(
                         color: SumiColors.textPrimary,
                         fontSize: 16,
