@@ -42,7 +42,7 @@ flutter test
 flutter run
 ```
 
-Скрипт собирает `libbox.aar` из официального sing-box `v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) и подменяет AAR в локальном Pub cache. На Windows запускай его из Git Bash или WSL после настройки `ANDROID_HOME` и `ANDROID_NDK_HOME`. CI выполняет эту сборку автоматически.
+Скрипт фиксирует исходный commit `v1.14.9`, ограничивает upstream build tags набором, необходимым SumiVPN, собирает `libbox.aar` и заменяет AAR в локальном Pub cache. На Windows запускай его из Git Bash или WSL после настройки `ANDROID_HOME` и `ANDROID_NDK_HOME`. CI выполняет ту же сборку автоматически.
 
 Release APK:
 
@@ -111,7 +111,7 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, прове
 - Приложение не содержит собственного backend, биллинга или панели управления аккаунтом.
 - Поддержка конкретной VLESS-конфигурации зависит от транспорта и параметров сервера. Конфигурация проверяется встроенным sing-box до запуска.
 - Успешная сборка не заменяет проверку на реальном устройстве: нужны тесты IPv4/IPv6, DNS, смены сети, сна устройства и переподключения с реальными узлами.
-- В upstream `flutter_singbox_client` закреплённый AAR содержит `sing-box 1.14.0-alpha.20`. Проект не использует этот бинарный файл для сборки APK: `tool/build_android_singbox.sh` заменяет его на воспроизводимо собранный официальный стабильный `sing-box v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`). CI передаёт один и тот же AAR в сборку APK и Android Emulator; при релизном теге integration test дополнительно запрещает alpha/beta/rc/dev runtime.
+- В upstream `flutter_singbox_client` закреплённый AAR содержит `sing-box 1.14.0-alpha.20`, поэтому он не попадает в APK. `tool/build_android_singbox.sh` заменяет его на Android `libbox.aar`, собранный из официального стабильного `sing-box v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`). Для SumiVPN включены Android TUN, VLESS, uTLS и QUIC; неиспользуемые Naive/Cronet, Tailscale, OpenVPN/OpenConnect, Clash API и USB/IP исключены. CI передаёт одинаковый AAR в Android Emulator и APK build.
 - В текущем проекте нет заявления о прохождении Google Play VPN declaration или публикации в Google Play.
 
 ## Структура
