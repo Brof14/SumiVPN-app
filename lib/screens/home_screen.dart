@@ -963,7 +963,7 @@ class _BestServers extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.bolt_rounded,
               color: SumiColors.primary,
               size: 30 * scale,
@@ -995,7 +995,6 @@ class _BestServers extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var index = 0; index < choices.length; index++) ...[
-                
                 _BestServerItem(
                   scale: scale,
                   server: choices[index],
