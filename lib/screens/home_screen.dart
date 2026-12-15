@@ -859,9 +859,9 @@ class _PowerButton extends StatelessWidget {
                     center: Alignment(-0.2, -0.42),
                     radius: 1.1,
                     colors: [
-                      Color(0xFF912CFF),
-                      Color(0xFF7220E8),
-                      Color(0xFF4C0DBB),
+                      Color(0xFF6928E9),
+                      Color(0xFF7732F8),
+                      Color(0xFFA366FE),
                     ],
                     stops: [0, 0.55, 1],
                   ),
@@ -2117,9 +2117,9 @@ class _SnowBottomPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFFB7A7E9),
-            Color(0xFFF3EFFF),
-            Color(0xFFAFA1DD),
+            Color(0xFFCAC5F4),
+            Color(0xFFF3F0FF),
+            Color(0xFFB3A7E5),
           ],
         ).createShader(
           Rect.fromLTWH(0, top - 10 * scale, size.width, 46 * scale),
