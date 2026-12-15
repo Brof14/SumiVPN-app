@@ -82,14 +82,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final compact = constraints.maxHeight < 840;
+                    final compact = constraints.maxHeight < 760;
                     return Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 520),
                         child: SingleChildScrollView(
                           padding: EdgeInsets.fromLTRB(
                             22,
-                            compact ? 7 : 12,
+                            compact ? 24 : 40,
                             22,
                             52,
                           ),
@@ -99,12 +99,12 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                 onNotifications: _openNotifications,
                                 onSettings: _openSettings,
                               ),
-                              SizedBox(height: compact ? 22 : 30),
+                              SizedBox(height: compact ? 22 : 28),
                               _ServerSelector(
                                 server: server,
                                 onTap: _openServerPicker,
                               ),
-                              SizedBox(height: compact ? 60 : 88),
+                              SizedBox(height: compact ? 60 : 82),
                               _PowerButton(
                                 connected: controller.connected,
                                 busy: controller.busy || controller.transitioning,
@@ -693,8 +693,8 @@ class _ServerSelector extends StatelessWidget {
         child: Stack(
           children: [
             Container(
-              height: 96,
-              padding: const EdgeInsets.fromLTRB(18, 15, 18, 14),
+              height: 72,
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
               decoration: BoxDecoration(
                 color: SumiColors.surface,
                 borderRadius: BorderRadius.circular(23),
@@ -792,8 +792,8 @@ class _PowerButton extends StatelessWidget {
         onTap: busy ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
-          width: 220,
-          height: 220,
+          width: 160,
+          height: 160,
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
