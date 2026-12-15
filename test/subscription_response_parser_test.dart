@@ -226,5 +226,52 @@ $node
 
       expect(subscription.title, 'My provider plan');
     });
+
+    test('preserves update interval when the provider omits it on refresh', () {
+      final previous = SumiSubscription(
+        id: 'sub-interval',
+        url: sourceUrl,
+        title: 'Interval plan',
+        serverIds: const ['old-node'],
+        updatedAt: DateTime.utc(2026, 12, 14),
+        updateIntervalHours: 6,
+      );
+      final document = SubscriptionResponseParser.parse(
+        body: node,
+        headers: const {},
+        sourceUrl: Uri.parse(sourceUrl),
+      );
+      final subscription = document.toSubscription(
+        id: previous.id,
+        url: sourceUrl,
+        serverIds: const ['new-node'],
+        updatedAt: DateTime.utc(2026, 12, 15),
+        previous: previous,
+      );
+
+      expect(subscription.updateIntervalHours, 6);
+    });
+
+    test('keeps an info button URL even when its label is Продлить', () {
+      final subscription = SumiSubscription(
+        id: 'sub-actions',
+        url: sourceUrl,
+        title: 'Action plan',
+        serverIds: const ['node-1'],
+        updatedAt: DateTime.now().toUtc(),
+        announcement: 'An information notice',
+        announcementButtonText: 'Продлить',
+        announcementButtonUrl: 'https://provider.example/info-action',
+        expireNotificationsEnabled: true,
+        expiresAt: DateTime.now().toUtc().add(const Duration(days: 14)),
+        renewUrl: 'https://provider.example/renew-action',
+      );
+
+      expect(subscription.visibleAnnouncementButtonText, 'Продлить');
+      expect(
+        subscription.visibleAnnouncementButtonUrl,
+        'https://provider.example/info-action',
+      );
+    });
   });
 }
