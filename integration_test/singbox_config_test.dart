@@ -26,14 +26,73 @@ void main() {
           'REQUIRE_STABLE_SINGBOX_CORE',
           defaultValue: false,
         );
-        final versionLower = coreVersion.toLowerCase();
-        if (requireStableCore &&
-            (versionLower.contains('alpha') ||
-                versionLower.contains('beta') ||
-                versionLower.contains('rc') ||
-                versionLower.contains('dev'))) {
+        final normalizedVersion = coreVersion.trim().toLowerCase();
+        final isStableSemver = RegExp(r'^\\d+\\.\\d+\\.\\d+
+        const cases = <({String label, String link, SumiDns dns})>[
+          (
+            label: 'VLESS TLS / TCP',
+            link: 'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443?type=tcp&security=tls&sni=cdn.example.com&fp=chrome#TLS-TCP',
+            dns: SumiDns.cloudflare,
+          ),
+          (
+            label: 'VLESS REALITY / Vision',
+            link: 'vless://00000000-0000-4000-8000-000000000002@vpn.example.com:443?type=tcp&security=reality&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=1234&sni=cdn.example.com&fp=chrome&flow=xtls-rprx-vision#REALITY',
+            dns: SumiDns.google,
+          ),
+          (
+            label: 'VLESS TLS / WebSocket',
+            link: 'vless://00000000-0000-4000-8000-000000000003@vpn.example.com:443?type=ws&security=tls&sni=cdn.example.com&fp=chrome&path=%2Fedge&host=cdn.example.com#WS',
+            dns: SumiDns.adguard,
+          ),
+          (
+            label: 'VLESS TLS / gRPC',
+            link: 'vless://00000000-0000-4000-8000-000000000004@vpn.example.com:443?type=grpc&security=tls&sni=cdn.example.com&serviceName=edge',
+            dns: SumiDns.cloudflare,
+          ),
+          (
+            label: 'VLESS TLS / HTTPUpgrade',
+            link: 'vless://00000000-0000-4000-8000-000000000005@vpn.example.com:443?type=httpupgrade&security=tls&sni=cdn.example.com&path=%2Fupgrade&host=cdn.example.com',
+            dns: SumiDns.google,
+          ),
+          (
+            label: 'VLESS TLS / HTTP',
+            link: 'vless://00000000-0000-4000-8000-000000000006@vpn.example.com:443?type=http&security=tls&sni=cdn.example.com&path=%2Fedge&host=cdn.example.com',
+            dns: SumiDns.adguard,
+          ),
+          (
+            label: 'VLESS TLS / QUIC',
+            link: 'vless://00000000-0000-4000-8000-000000000007@vpn.example.com:443?type=quic&security=tls&sni=cdn.example.com',
+            dns: SumiDns.cloudflare,
+          ),
+        ];
+
+        for (final item in cases) {
+          final server = VlessUriParser.parse(item.link);
+          final config = SingBoxConfigBuilder.build(
+            server: server,
+            dns: item.dns,
+          );
+          debugPrint('Sumi native test: validating ${item.label}');
+          await client.checkConfig(config).timeout(const Duration(seconds: 45));
+        }
+
+        debugPrint('Sumi native test: all configurations accepted');
+      } finally {
+        await client.dispose().timeout(const Duration(seconds: 15));
+      }
+    },
+  );
+}
+)
+            .hasMatch(normalizedVersion);
+        final isPrerelease = normalizedVersion.contains('alpha') ||
+            normalizedVersion.contains('beta') ||
+            normalizedVersion.contains('rc') ||
+            normalizedVersion.contains('dev');
+        if (requireStableCore && (!isStableSemver || isPrerelease)) {
           throw StateError(
-            'Release requires a stable sing-box core; found $coreVersion.',
+            'Release requires a stable sing-box semantic version; '
+            'found "$coreVersion".',
           );
         }
 
