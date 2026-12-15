@@ -44,6 +44,29 @@ void main() {
       expect(servers.map((server) => server.name), ['A', 'B']);
     });
 
+    test('accepts uppercase VLESS schemes and parameter names', () {
+      final server = VlessUriParser.parse(
+        'VLESS://00000000-0000-4000-8000-000000000001@vpn.example.com:443'
+        '?TYPE=WS&SECURITY=TLS&SERVERNAME=cdn.example.com#WS',
+      );
+
+      expect(server.parameter('type'), 'ws');
+      expect(server.parameter('security'), 'tls');
+      expect(server.parameter('servername'), 'cdn.example.com');
+    });
+
+    test('decodes URL-safe base64 subscriptions', () {
+      const links =
+          'vless://00000000-0000-4000-8000-000000000001@a.example:443#A\\n'
+          'vless://00000000-0000-4000-8000-000000000001@b.example:443#B';
+      final encoded = base64Url.encode(utf8.encode(links)).replaceAll('=', '');
+
+      final servers = VlessUriParser.parseMany(encoded);
+
+      expect(servers, hasLength(2));
+      expect(servers.map((server) => server.name), ['A', 'B']);
+    });
+
     test('keeps different transports on the same endpoint as separate profiles', () {
       const uuid = '00000000-0000-4000-8000-000000000001';
       final tcp = VlessUriParser.parse(
