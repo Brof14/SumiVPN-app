@@ -62,6 +62,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+  lockfile:
+    name: Commit dependency lockfile
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download resolved lockfile
+        uses: actions/download-artifact@v4
+        with:
+          name: sumi-pub-lock
+          path: .sumi-lock
+
+      - name: Commit lockfile when changed
+        run: |
+          test -s .sumi-lock/pubspec.lock
+          cp .sumi-lock/pubspec.lock pubspec.lock
+          if git diff --quiet -- pubspec.lock; then
+            echo "pubspec.lock is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.lock
+          git commit -m "build: pin resolved Flutter dependencies"
+          git push
+
   release:
     name: Sign and publish Android APKs
     if: startsWith(github.ref, 'refs/tags/v')
