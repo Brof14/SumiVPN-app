@@ -111,6 +111,21 @@ void main() {
       );
     });
 
+    test('rejects an out-of-range VLESS server port with a readable error', () {
+      expect(
+        () => VlessUriParser.parse(
+          'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:70000',
+        ),
+        throwsA(
+          isA<VlessParseException>().having(
+            (error) => error.message,
+            'message',
+            contains('некорректный порт'),
+          ),
+        ),
+      );
+    });
+
     test('rejects invalid UUIDs', () {
       expect(
         () => VlessUriParser.parse('vless://not-a-uuid@vpn.example.com:443'),
