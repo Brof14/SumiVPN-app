@@ -35,13 +35,13 @@ class SumiSubscription {
 
   int get usedBytes => uploadBytes + downloadBytes;
   int get remainingBytes =>
-      totalBytes > 0 ? (totalBytes - usedBytes).clamp(0, totalBytes) : 0;
+      totalBytes > 0 ? (totalBytes - usedBytes).clamp(0, totalBytes).toInt() : 0;
   bool get hasTrafficLimit => hasUserInfo && totalBytes > 0;
   bool get isExpired =>
       expiresAt != null && !expiresAt!.isAfter(DateTime.now().toUtc());
   double get usageFraction => !hasTrafficLimit
       ? 0
-      : (usedBytes / totalBytes).clamp(0.0, 1.0);
+      : (usedBytes / totalBytes).clamp(0.0, 1.0).toDouble();
 
   Map<String, dynamic> toJson() => {
         'id': id,
