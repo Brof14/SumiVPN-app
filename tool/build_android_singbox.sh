@@ -75,6 +75,8 @@ if [[ ! -f "$PLUGIN_AAR" ]]; then
   exit 1
 fi
 
+"$PROJECT_ROOT/tool/patch_flutter_singbox_android.sh" "$PROJECT_ROOT"
+
 echo "Building sing-box $SINGBOX_VERSION ($SINGBOX_COMMIT) for Android."
 echo "Flutter plugin: $PLUGIN_DIR"
 
