@@ -15,6 +15,10 @@ class ParsedSubscriptionDocument {
     required this.webPageUrl,
     required this.supportUrl,
     required this.announcement,
+    required this.announcementButtonText,
+    required this.announcementButtonUrl,
+    required this.expireNotificationsEnabled,
+    required this.renewUrl,
   });
 
   final String content;
@@ -28,6 +32,10 @@ class ParsedSubscriptionDocument {
   final String? webPageUrl;
   final String? supportUrl;
   final String? announcement;
+  final String? announcementButtonText;
+  final String? announcementButtonUrl;
+  final bool expireNotificationsEnabled;
+  final String? renewUrl;
 
   SumiSubscription toSubscription({
     required String id,
@@ -52,6 +60,13 @@ class ParsedSubscriptionDocument {
       webPageUrl: webPageUrl ?? previous?.webPageUrl,
       supportUrl: supportUrl ?? previous?.supportUrl,
       announcement: announcement ?? previous?.announcement,
+      announcementButtonText:
+          announcementButtonText ?? previous?.announcementButtonText,
+      announcementButtonUrl:
+          announcementButtonUrl ?? previous?.announcementButtonUrl,
+      expireNotificationsEnabled: expireNotificationsEnabled ||
+          (previous?.expireNotificationsEnabled ?? false),
+      renewUrl: renewUrl ?? previous?.renewUrl,
     );
   }
 }
@@ -64,6 +79,11 @@ class SubscriptionResponseParser {
     'profile-web-page-url',
     'support-url',
     'announce',
+    'sub-info-text',
+    'sub-info-button-text',
+    'sub-info-button-link',
+    'sub-expire',
+    'sub-expire-button-link',
   };
 
   static ParsedSubscriptionDocument parse({
@@ -104,7 +124,11 @@ class SubscriptionResponseParser {
     String value(String key) =>
         normalizedHeaders[key] ?? directives[key] ?? '';
 
-    final titleValue = _decodeMetadataValue(value('profile-title'));
+    final titleValue = _optionalText(
+          _decodeMetadataValue(value('profile-title')),
+          maxLength: 25,
+        ) ??
+        '';
     final usageValue = value('subscription-userinfo');
     final usage = _parseUserInfo(usageValue);
     final expiresAt = usage['expire'] == null || usage['expire'] == 0
@@ -132,9 +156,21 @@ class SubscriptionResponseParser {
       webPageUrl: _optionalUrl(value('profile-web-page-url')),
       supportUrl: _optionalUrl(value('support-url')),
       announcement: _optionalText(
-        _decodeMetadataValue(value('announce')),
-        maxLength: 2048,
+        _decodeMetadataValue(
+          value('sub-info-text').isNotEmpty
+              ? value('sub-info-text')
+              : value('announce'),
+        ),
+        maxLength: value('sub-info-text').isNotEmpty ? 200 : 2048,
       ),
+      announcementButtonText: _optionalText(
+        value('sub-info-button-text'),
+        maxLength: 25,
+      ),
+      announcementButtonUrl: _optionalUrl(value('sub-info-button-link')),
+      expireNotificationsEnabled: const {'1', 'true'}
+          .contains(value('sub-expire').toLowerCase()),
+      renewUrl: _optionalUrl(value('sub-expire-button-link')),
     );
   }
 
