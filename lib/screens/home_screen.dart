@@ -170,7 +170,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                               _BestServers(
                                 scale: scale,
                                 servers: controller.servers,
-                                selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
                                 onEmptyTap: _openImportSheet,
                               ),
@@ -925,39 +924,19 @@ class _BestServers extends StatelessWidget {
   const _BestServers({
     required this.scale,
     required this.servers,
-    required this.selectedServerId,
     required this.onSelect,
     required this.onEmptyTap,
   });
 
   final double scale;
   final List<SumiServer> servers;
-  final String? selectedServerId;
   final Future<bool> Function(String id) onSelect;
   final VoidCallback onEmptyTap;
 
   @override
   Widget build(BuildContext context) {
     final choices = servers.take(3).toList();
-    final selectedServer = servers.where(
-      (server) => server.id == selectedServerId,
-    );
-    if (selectedServer.isNotEmpty &&
-        !choices.any((server) => server.id == selectedServerId)) {
-      if (choices.length == 3) {
-        choices[2] = selectedServer.first;
-      } else {
-        choices.add(selectedServer.first);
-      }
-    }
-    final selectedIndex = choices.indexWhere(
-      (server) => server.id == selectedServerId,
-    );
-    if (choices.length == 3 && selectedIndex >= 0 && selectedIndex != 1) {
-      final currentMiddle = choices[1];
-      choices[1] = choices[selectedIndex];
-      choices[selectedIndex] = currentMiddle;
-    }
+    final highlightedIndex = choices.length >= 3 ? 1 : 0;
     return Column(
       children: [
         Row(
@@ -998,7 +977,8 @@ class _BestServers extends StatelessWidget {
                 _BestServerItem(
                   scale: scale,
                   server: choices[index],
-                  selected: choices[index].id == selectedServerId,
+                  selected: index == highlightedIndex,
+                  showLabel: index == highlightedIndex,
                   onTap: () => onSelect(choices[index].id),
                 ),
               ],
@@ -1014,12 +994,14 @@ class _BestServerItem extends StatelessWidget {
     required this.scale,
     required this.server,
     required this.selected,
+    required this.showLabel,
     required this.onTap,
   });
 
   final double scale;
   final SumiServer server;
   final bool selected;
+  final bool showLabel;
   final VoidCallback onTap;
 
   @override
@@ -1059,20 +1041,20 @@ class _BestServerItem extends StatelessWidget {
                 size: (selected ? 74 : 46) * scale,
               ),
             ),
-            SizedBox(height: 11 * scale),
-            Text(
-              country.shortName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: selected
-                    ? SumiColors.textPrimary
-                    : SumiColors.textSecondary,
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            if (showLabel) ...[
+              SizedBox(height: 11 * scale),
+              Text(
+                country.shortName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: SumiColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
