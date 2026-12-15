@@ -422,13 +422,6 @@ class SumiController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persistServers() async {
-    await _storage.write(
-      key: _serversKey,
-      value: jsonEncode(_servers.map((server) => server.toJson()).toList()),
-    );
-  }
-
   void _handleServiceState(ServiceState state) {
     _serviceState = state;
     if (state.isRunning) {
