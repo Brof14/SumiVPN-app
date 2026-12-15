@@ -26,8 +26,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
       builder: (context, _) {
         if (controller.initializing) {
           return const Scaffold(
+            backgroundColor: SumiColors.background,
             body: Center(
-              child: CircularProgressIndicator(color: SumiColors.purpleLight),
+              child: CircularProgressIndicator(color: SumiColors.primary),
             ),
           );
         }
@@ -43,78 +44,95 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
         return Scaffold(
           backgroundColor: SumiColors.background,
           body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
-              child: Column(
-                children: [
-                  _Header(
-                    onSettings: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SettingsScreen(controller: controller),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 34),
-                  _ServerSelector(
-                    server: server,
-                    count: controller.servers.length,
-                    onTap: _openServerPicker,
-                  ),
-                  const SizedBox(height: 52),
-                  _PowerButton(
-                    connected: controller.connected,
-                    busy: controller.busy || controller.transitioning,
-                    onTap: controller.toggleConnection,
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    _connectionLabel(controller),
-                    style: const TextStyle(
-                      color: SumiColors.textSecondary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _formatDuration(controller.connectionDuration),
-                    style: const TextStyle(
-                      color: SumiColors.textPrimary,
-                      fontSize: 48,
-                      height: 1.05,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  if (controller.lastError != null)
-                    _ErrorBanner(
-                      message: controller.lastError!,
-                      onDismiss: controller.clearError,
-                    ),
-                  if (controller.lastError != null)
-                    const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: controller.busy ? null : _openImportSheet,
-                      icon: const Icon(Icons.vpn_key_outlined, size: 19),
-                      label: const Text('Вставить ключ'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: SumiColors.textPrimary,
-                        side: const BorderSide(color: SumiColors.divider),
-                        minimumSize: const Size.fromHeight(54),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+                  child: Column(
+                    children: [
+                      _Header(
+                        onSettings: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SettingsScreen(controller: controller),
+                            ),
+                          );
+                        },
                       ),
-                    ),
+                      const SizedBox(height: 28),
+                      _ServerSelector(
+                        server: server,
+                        count: controller.servers.length,
+                        onTap: _openServerPicker,
+                      ),
+                      const SizedBox(height: 36),
+                      _PowerButton(
+                        connected: controller.connected,
+                        busy: controller.busy || controller.transitioning,
+                        onTap: controller.toggleConnection,
+                      ),
+                      const SizedBox(height: 22),
+                      _ConnectionStatus(controller: controller),
+                      const SizedBox(height: 8),
+                      if (controller.connected) ...[
+                        Text(
+                          _formatDuration(controller.connectionDuration),
+                          style: const TextStyle(
+                            color: SumiColors.textPrimary,
+                            fontSize: 40,
+                            height: 1.1,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -1.2,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Время подключения',
+                          style: TextStyle(
+                            color: SumiColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        _TrafficSummary(
+                          uploadBps: controller.trafficStats.uplinkBps,
+                          downloadBps: controller.trafficStats.downlinkBps,
+                        ),
+                      ] else ...[
+                        Text(
+                          controller.connecting
+                              ? 'Устанавливаем защищённое соединение'
+                              : controller.disconnecting
+                                  ? 'Завершаем соединение'
+                                  : server == null
+                                      ? 'Добавьте ключ, чтобы начать'
+                                      : 'Нажмите кнопку, чтобы включить VPN',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: SumiColors.textSecondary,
+                            fontSize: 13,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                      if (controller.lastError != null) ...[
+                        const SizedBox(height: 22),
+                        _ErrorBanner(
+                          message: controller.lastError!,
+                          onDismiss: controller.clearError,
+                        ),
+                      ],
+                      const SizedBox(height: 28),
+                      _ImportButton(
+                        enabled: !controller.busy && !controller.transitioning,
+                        onPressed: _openImportSheet,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                ],
+                ),
               ),
             ),
           ),
@@ -123,21 +141,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
     );
   }
 
-  String _connectionLabel(SumiController state) {
-    if (state.connecting) return 'Подключение';
-    if (state.disconnecting) return 'Отключение';
-    if (state.connected) return 'Подключено';
-    return state.selectedServer == null ? 'Добавьте ключ для начала' : 'Отключено';
-  }
-
   String _formatDuration(Duration duration) {
     final hours = duration.inHours;
     final minutes = duration.inMinutes.remainder(60);
     final seconds = duration.inSeconds.remainder(60);
     if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+      return '\${hours.toString().padLeft(2, '0')}:\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
     }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    return '\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openImportSheet() async {
@@ -150,13 +161,13 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
       useSafeArea: true,
       backgroundColor: SumiColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (sheetContext) {
         return Padding(
           padding: EdgeInsets.fromLTRB(
             22,
-            20,
+            18,
             22,
             MediaQuery.of(sheetContext).viewInsets.bottom + 22,
           ),
@@ -177,12 +188,20 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
               const SizedBox(height: 22),
               const Text(
                 'Добавить ключ',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: SumiColors.textPrimary,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Вставьте VLESS-ссылку или HTTPS-ссылку подписки.',
-                style: TextStyle(color: SumiColors.textSecondary, height: 1.4),
+                style: TextStyle(
+                  color: SumiColors.textSecondary,
+                  height: 1.45,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -192,6 +211,10 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                 autocorrect: false,
                 enableSuggestions: false,
                 keyboardType: TextInputType.multiline,
+                style: const TextStyle(
+                  color: SumiColors.textPrimary,
+                  fontSize: 13,
+                ),
                 decoration: const InputDecoration(
                   hintText: 'vless://… или UUID@server:port…',
                   alignLabelWithHint: true,
@@ -205,16 +228,18 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                       final data = await Clipboard.getData('text/plain');
                       if (data?.text != null) input.text = data!.text!;
                     },
-                    icon: const Icon(Icons.content_paste, size: 18),
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
                     label: const Text('Вставить'),
                   ),
                   const Spacer(),
                   FilledButton(
                     onPressed: () async {
                       final value = input.text;
+                      if (value.trim().isEmpty) return;
                       Navigator.of(sheetContext).pop();
                       try {
                         final count = await controller.importText(value);
+                        if (!mounted) return;
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text(
@@ -229,10 +254,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                       }
                     },
                     style: FilledButton.styleFrom(
-                      backgroundColor: SumiColors.purple,
-                      foregroundColor: Colors.white,
+                      backgroundColor: SumiColors.primary,
+                      foregroundColor: const Color(0xFF031522),
+                      minimumSize: const Size(104, 46),
                     ),
-                    child: const Text('Добавить'),
+                    child: const Text(
+                      'Добавить',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
@@ -254,130 +283,292 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       backgroundColor: SumiColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: SumiColors.divider,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            final servers = controller.servers;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                18,
+                18,
+                MediaQuery.of(sheetContext).viewInsets.bottom + 16,
               ),
-              const SizedBox(height: 16),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Выбор сервера',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: controller.servers.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(color: SumiColors.divider, height: 1),
-                  itemBuilder: (context, index) {
-                    final server = controller.servers[index];
-                    final selected = server.id == controller.selectedServer?.id;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      leading: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: const BoxDecoration(
-                          color: SumiColors.surfaceRaised,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.public,
-                          color: SumiColors.purpleLight,
-                          size: 19,
-                        ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: SumiColors.divider,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Серверы',
+                      style: TextStyle(
+                        color: SumiColors.textPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
                       ),
-                      title: Text(
-                        server.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      servers.isEmpty
+                          ? 'Сохранённых серверов пока нет.'
+                          : 'Выберите сервер для подключения.',
+                      style: const TextStyle(
+                        color: SumiColors.textSecondary,
+                        fontSize: 12,
                       ),
-                      subtitle: Text(
-                        '${server.host}:${server.port}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: SumiColors.textSecondary,
-                          fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (servers.isNotEmpty)
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: servers.length,
+                        separatorBuilder: (_, __) => const Divider(
+                          color: SumiColors.divider,
+                          height: 1,
                         ),
-                      ),
-                      trailing: selected
-                          ? const Icon(Icons.check_circle, color: SumiColors.purpleLight)
-                          : const Icon(Icons.circle_outlined, color: SumiColors.textSecondary),
-                      onTap: () async {
-                        Navigator.of(sheetContext).pop();
-                        if (!selected) {
-                          if (controller.connected) {
-                            final change = await showDialog<bool>(
-                                  context: context,
-                                  builder: (dialogContext) => AlertDialog(
-                                    title: const Text('Сменить сервер?'),
-                                    content: const Text(
-                                      'Текущее VPN-подключение будет остановлено.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(dialogContext, false),
-                                        child: const Text('Отмена'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () => Navigator.pop(dialogContext, true),
-                                        child: const Text('Продолжить'),
-                                      ),
-                                    ],
-                                  ),
-                                ) ??
-                                false;
-                            if (!change) return;
-                          }
+                        itemBuilder: (context, index) {
+                          final server = servers[index];
                           final selected =
-                              await controller.selectServer(server.id);
-                          if (selected) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text('Выбран сервер: ${server.name}'),
+                              server.id == controller.selectedServer?.id;
+
+                          return ListTile(
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 2),
+                            leading: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: SumiColors.surfaceRaised,
+                                borderRadius: BorderRadius.circular(13),
                               ),
-                            );
-                          }
-                        }
-                      },
-                    );
-                  },
-                ),
+                              child: Icon(
+                                Icons.public_rounded,
+                                color: selected
+                                    ? SumiColors.accent
+                                    : SumiColors.primary,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(
+                              server.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: SumiColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '\${server.host}:\${server.port}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: SumiColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  selected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.circle_outlined,
+                                  color: selected
+                                      ? SumiColors.accent
+                                      : SumiColors.textSecondary,
+                                  size: 19,
+                                ),
+                                PopupMenuButton<String>(
+                                  enabled: !controller.busy,
+                                  tooltip: 'Действия с сервером',
+                                  icon: const Icon(
+                                    Icons.more_horiz_rounded,
+                                    color: SumiColors.textSecondary,
+                                  ),
+                                  color: SumiColors.surfaceRaised,
+                                  onSelected: (action) async {
+                                    if (action != 'remove') return;
+                                    final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dialogContext) =>
+                                              AlertDialog(
+                                            backgroundColor:
+                                                SumiColors.surfaceRaised,
+                                            title: const Text('Удалить сервер?'),
+                                            content: Text(
+                                              selected
+                                                  ? 'Текущий сервер будет удалён, VPN-подключение остановится.'
+                                                  : 'Сервер «\${server.name}» будет удалён с устройства.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  dialogContext,
+                                                  false,
+                                                ),
+                                                child: const Text('Отмена'),
+                                              ),
+                                              FilledButton(
+                                                onPressed: () => Navigator.pop(
+                                                  dialogContext,
+                                                  true,
+                                                ),
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor:
+                                                      SumiColors.error,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                                child: const Text('Удалить'),
+                                              ),
+                                            ],
+                                          ),
+                                        ) ??
+                                        false;
+                                    if (!confirmed) return;
+
+                                    final removed = await controller
+                                        .removeServer(server.id);
+                                    if (!sheetContext.mounted) return;
+                                    setSheetState(() {});
+                                    if (removed && mounted) {
+                                      messenger.showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Сервер удалён.'),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem<String>(
+                                      value: 'remove',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: SumiColors.error,
+                                            size: 18,
+                                          ),
+                                          SizedBox(width: 10),
+                                          Text('Удалить'),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            onTap: controller.busy
+                                ? null
+                                : () async {
+                                    if (selected) {
+                                      Navigator.of(sheetContext).pop();
+                                      return;
+                                    }
+
+                                    if (controller.connected) {
+                                      final confirmed =
+                                          await showDialog<bool>(
+                                                context: context,
+                                                builder: (dialogContext) =>
+                                                    AlertDialog(
+                                                  backgroundColor:
+                                                      SumiColors.surfaceRaised,
+                                                  title: const Text(
+                                                    'Сменить сервер?',
+                                                  ),
+                                                  content: const Text(
+                                                    'Текущее VPN-подключение будет остановлено.',
+                                                  ),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                        dialogContext,
+                                                        false,
+                                                      ),
+                                                      child:
+                                                          const Text('Отмена'),
+                                                    ),
+                                                    FilledButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                        dialogContext,
+                                                        true,
+                                                      ),
+                                                      child: const Text(
+                                                        'Продолжить',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ) ??
+                                              false;
+                                      if (!confirmed) return;
+                                    }
+
+                                    final changed = await controller
+                                        .selectServer(server.id);
+                                    if (!sheetContext.mounted) return;
+                                    if (changed) {
+                                      Navigator.of(sheetContext).pop();
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Выбран сервер: \${server.name}',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                          );
+                        },
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: controller.busy
+                          ? null
+                          : () {
+                              Navigator.of(sheetContext).pop();
+                              _openImportSheet();
+                            },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Добавить сервер'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SumiColors.primary,
+                        side: const BorderSide(color: SumiColors.divider),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _openImportSheet();
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('Добавить сервер'),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -392,7 +583,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 58,
+      height: 54,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -405,7 +596,7 @@ class _Header extends StatelessWidget {
               icon: const Icon(
                 Icons.settings_outlined,
                 color: SumiColors.textPrimary,
-                size: 25,
+                size: 23,
               ),
             ),
           ),
@@ -430,33 +621,35 @@ class _ServerSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: SumiColors.surface,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           constraints: const BoxConstraints(minHeight: 82),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: SumiColors.divider.withValues(alpha: 0.6)),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: SumiColors.divider),
           ),
           child: Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
                   color: SumiColors.surfaceRaised,
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
-                  server == null ? Icons.add_link : Icons.public,
-                  color: SumiColors.purpleLight,
-                  size: 23,
+                  server == null
+                      ? Icons.add_link_rounded
+                      : Icons.public_rounded,
+                  color: SumiColors.primary,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,30 +660,31 @@ class _ServerSelector extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: SumiColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : count == 1
-                              ? '1 сервер'
-                              : 'Серверов: $count',
+                          : '\${server.host}:\${server.port} · \${count == 1 ? '1 сервер' : 'серверов: $count'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: SumiColors.textSecondary,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: SumiColors.textPrimary,
-                size: 25,
+                color: SumiColors.textSecondary,
+                size: 23,
               ),
             ],
           ),
@@ -514,24 +708,27 @@ class _PowerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedScale(
-      scale: connected ? 1 : 0.98,
+      scale: connected ? 1 : 0.985,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       child: Container(
-        width: 218,
-        height: 218,
-        padding: const EdgeInsets.all(7),
+        width: 204,
+        height: 204,
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: SumiColors.purpleLight.withValues(alpha: 0.7),
-            width: 2,
+            color: connected
+                ? SumiColors.accent.withValues(alpha: 0.72)
+                : SumiColors.primary.withValues(alpha: 0.62),
+            width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: SumiColors.purple.withValues(alpha: connected ? 0.55 : 0.28),
-              blurRadius: connected ? 54 : 34,
-              spreadRadius: connected ? 8 : 2,
+              color: (connected ? SumiColors.accent : SumiColors.primary)
+                  .withValues(alpha: connected ? 0.24 : 0.14),
+              blurRadius: connected ? 48 : 36,
+              spreadRadius: connected ? 5 : 1,
             ),
           ],
         ),
@@ -548,17 +745,18 @@ class _PowerButton extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF8F48FF),
-                    Color(0xFF6500F5),
-                    Color(0xFF4700B9),
+                    Color(0xFF08C8F2),
+                    Color(0xFF087FCB),
+                    Color(0xFF27DDA8),
                   ],
+                  stops: [0, 0.54, 1],
                 ),
               ),
               child: Center(
                 child: busy
                     ? const SizedBox(
-                        width: 46,
-                        height: 46,
+                        width: 42,
+                        height: 42,
                         child: CircularProgressIndicator(
                           strokeWidth: 3,
                           color: Colors.white,
@@ -566,11 +764,217 @@ class _PowerButton extends StatelessWidget {
                       )
                     : const Icon(
                         Icons.power_settings_new_rounded,
-                        size: 62,
+                        size: 58,
                         color: Colors.white,
                       ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectionStatus extends StatelessWidget {
+  const _ConnectionStatus({required this.controller});
+
+  final SumiController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = controller.connected
+        ? SumiColors.accent
+        : controller.transitioning
+            ? SumiColors.primary
+            : SumiColors.textSecondary;
+    final label = controller.connecting
+        ? 'Подключение'
+        : controller.disconnecting
+            ? 'Отключение'
+            : controller.connected
+                ? 'Подключено'
+                : 'Отключено';
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: 0.45),
+                blurRadius: 8,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 9),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrafficSummary extends StatelessWidget {
+  const _TrafficSummary({
+    required this.uploadBps,
+    required this.downloadBps,
+  });
+
+  final int uploadBps;
+  final int downloadBps;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: SumiColors.surface,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: SumiColors.divider),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _TrafficValue(
+              icon: Icons.arrow_upward_rounded,
+              label: 'Отправлено',
+              value: _formatRate(uploadBps),
+              color: SumiColors.primary,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 34,
+            color: SumiColors.divider,
+          ),
+          Expanded(
+            child: _TrafficValue(
+              icon: Icons.arrow_downward_rounded,
+              label: 'Получено',
+              value: _formatRate(downloadBps),
+              color: SumiColors.accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatRate(int bitsPerSecond) {
+    final bytesPerSecond = bitsPerSecond / 8;
+    if (bytesPerSecond < 1024) {
+      return '\${bytesPerSecond.toStringAsFixed(0)} B/s';
+    }
+    if (bytesPerSecond < 1024 * 1024) {
+      return '\${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    }
+    return '\${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+  }
+}
+
+class _TrafficValue extends StatelessWidget {
+  const _TrafficValue({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 17, color: color),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: SumiColors.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                color: SumiColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ImportButton extends StatelessWidget {
+  const _ImportButton({
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: 54,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(17),
+        gradient: const LinearGradient(
+          colors: [SumiColors.primary, SumiColors.accent],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: SumiColors.primary.withValues(alpha: 0.14),
+            blurRadius: 22,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: FilledButton.icon(
+        onPressed: enabled ? onPressed : null,
+        icon: const Icon(Icons.add_link_rounded, size: 19),
+        label: const Text(
+          'Добавить ключ',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: const Color(0xFF031522),
+          disabledBackgroundColor: SumiColors.surfaceRaised,
+          disabledForegroundColor: SumiColors.textSecondary,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
           ),
         ),
       ),
@@ -589,18 +993,28 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 11, 6, 11),
       decoration: BoxDecoration(
-        color: SumiColors.error.withValues(alpha: 0.10),
+        color: SumiColors.error.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: SumiColors.error.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: SumiColors.error.withValues(alpha: 0.24),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: SumiColors.error, size: 18),
+          const Icon(
+            Icons.info_outline_rounded,
+            color: SumiColors.error,
+            size: 18,
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: SumiColors.textPrimary, fontSize: 12),
+              style: const TextStyle(
+                color: SumiColors.textPrimary,
+                fontSize: 12,
+                height: 1.35,
+              ),
             ),
           ),
           IconButton(
@@ -638,7 +1052,11 @@ class _InitializationFailure extends StatelessWidget {
                 const SizedBox(height: 24),
                 const Text(
                   'Не удалось запустить Sumi',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: SumiColors.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 10),
@@ -653,6 +1071,10 @@ class _InitializationFailure extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: onRetry,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: SumiColors.primary,
+                    foregroundColor: const Color(0xFF031522),
+                  ),
                   child: const Text('Повторить'),
                 ),
               ],
