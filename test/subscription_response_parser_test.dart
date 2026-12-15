@@ -202,5 +202,29 @@ $node
       expect(subscription.announcementButtonUrl, isNull);
       expect(subscription.renewUrl, isNull);
     });
+
+    test('keeps the previous title when a refresh omits title metadata', () {
+      final previous = SumiSubscription(
+        id: 'sub-title',
+        url: sourceUrl,
+        title: 'My provider plan',
+        serverIds: const ['old-node'],
+        updatedAt: DateTime.utc(2026, 12, 14),
+      );
+      final document = SubscriptionResponseParser.parse(
+        body: node,
+        headers: const {},
+        sourceUrl: Uri.parse(sourceUrl),
+      );
+      final subscription = document.toSubscription(
+        id: previous.id,
+        url: sourceUrl,
+        serverIds: const ['new-node'],
+        updatedAt: DateTime.utc(2026, 12, 15),
+        previous: previous,
+      );
+
+      expect(subscription.title, 'My provider plan');
+    });
   });
 }
