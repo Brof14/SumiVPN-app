@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_version.dart';
 import '../models/sumi_server.dart';
 import '../services/sumi_controller.dart';
 import '../theme/sumi_colors.dart';
@@ -54,9 +55,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         )
                         .toList(),
-                    onChanged: (value) {
-                      if (value != null) controller.setDns(value);
-                    },
+                    onChanged: controller.busy || controller.transitioning
+                        ? null
+                        : (value) async {
+                            if (value == null) return;
+                            final saved = await controller.setDns(value);
+                            if (!saved && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Не удалось сохранить DNS. Попробуйте ещё раз.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                   ),
                 ),
               ),
@@ -119,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'SumiVPN · 0.0.1',
+                      'SumiVPN · $appVersion',
                       style: TextStyle(
                         color: SumiColors.textPrimary,
                         fontSize: 16,
@@ -143,6 +156,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: SumiColors.textSecondary,
                         fontSize: 12,
                         height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '© 2026 Brof14. SumiVPN распространяется по GNU GPL-3.0. '
+                      'Приложение разрешено копировать, изменять и распространять '
+                      'на условиях лицензии. Гарантии не предоставляются.',
+                      style: TextStyle(
+                        color: SumiColors.textSecondary,
+                        fontSize: 11,
+                        height: 1.45,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            const ClipboardData(
+                              text: 'https://www.gnu.org/licenses/gpl-3.0.html',
+                            ),
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Ссылка на GPL-3.0 скопирована.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Ссылка на GPL-3.0'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: SumiColors.primary,
+                          padding: EdgeInsets.zero,
+                        ),
                       ),
                     ),
                   ],

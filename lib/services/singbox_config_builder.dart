@@ -19,6 +19,10 @@ class SingBoxConfigBuilder {
     final flow = server.parameter('flow');
     if (flow.isNotEmpty) outbound['flow'] = flow;
 
+    if (server.parameters.containsKey('packet_encoding')) {
+      outbound['packet_encoding'] = server.parameter('packet_encoding');
+    }
+
     final security = server.parameter('security', 'none').toLowerCase();
     if (security == 'tls' || security == 'reality') {
       final sni = server.parameter(

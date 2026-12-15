@@ -6,7 +6,6 @@ on:
     tags: ["v*"]
     paths-ignore:
       - "pubspec.lock"
-      - "integration_test/pubspec.lock"
   pull_request:
   workflow_dispatch:
 
@@ -21,6 +20,7 @@ jobs:
   verify:
     name: Analyze, test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -32,7 +32,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -50,6 +50,54 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: "1.26.11"
+          cache: false
+
+      - name: Set up Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+          link-to-sdk: true
+
+      - name: Pin Android NDK for sing-box
+        env:
+          NDK_PATH: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          test -d "$NDK_PATH"
+          test -f "$NDK_PATH/source.properties"
+          grep -Eq 'Pkg.Revision = 28[.]' "$NDK_PATH/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "Using Android NDK: $NDK_PATH"
+          grep 'Pkg.Revision' "$NDK_PATH/source.properties"
+
+      - name: Cache sing-box Go modules and build cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-sumi-singbox-1.14.9-${{ hashFiles('tool/build_android_singbox.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-sumi-singbox-1.14.9-
+
+      - name: Build stable sing-box Android AAR
+        run: |
+          chmod +x tool/build_android_singbox.sh
+          ./tool/build_android_singbox.sh
+
+      - name: Upload stable sing-box AAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: sumi-stable-libbox-aar
+          path: build/singbox/*
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload dependency lockfile
         uses: actions/upload-artifact@v7
         with:
@@ -58,7 +106,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Analyze app
+      - name: Analyze application
         run: flutter analyze --no-pub lib
 
       - name: Analyze unit tests
@@ -70,39 +118,46 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug --no-pub --split-per-abi --target-platform android-arm64
 
-      - name: Build unsigned release APKs (preflight)
+      - name: Generate temporary preflight signing key
+        env:
+          PREFLIGHT_PASSWORD: "ci-preflight-only"
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/sumi-preflight.jks" \
+            -storepass "$PREFLIGHT_PASSWORD" \
+            -keypass "$PREFLIGHT_PASSWORD" \
+            -alias sumi-preflight \
+            -dname "CN=SumiVPN CI Preflight,O=SumiVPN,C=ZZ" \
+            -keyalg RSA -keysize 2048 -validity 3650
+          test -s "$RUNNER_TEMP/sumi-preflight.jks"
+          echo "SUMI_PREFLIGHT_KEYSTORE_PATH=$RUNNER_TEMP/sumi-preflight.jks" >> "$GITHUB_ENV"
+          echo "SUMI_PREFLIGHT_KEYSTORE_PASSWORD=$PREFLIGHT_PASSWORD" >> "$GITHUB_ENV"
+          echo "SUMI_PREFLIGHT_KEY_ALIAS=sumi-preflight" >> "$GITHUB_ENV"
+          echo "SUMI_PREFLIGHT_KEY_PASSWORD=$PREFLIGHT_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed preflight ARM APKs
         run: |
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "0.0.1" --build-number "1"
 
-      - name: Verify release APK outputs
+      - name: Verify preflight APK outputs and signatures
         run: |
-          test -s build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          "$APK_SIGNER" verify --verbose build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          mkdir -p build/preflight
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/preflight/sumi-vpn-armv7-preflight.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/preflight/sumi-vpn-arm64-preflight.apk
+          cd build/preflight
+          sha256sum sumi-vpn-armv7-preflight.apk sumi-vpn-arm64-preflight.apk > SHA256SUMS.txt
 
-      - name: Resolve integration-test packages
-        working-directory: integration_test
-        run: flutter pub get
-
-      - name: Analyze integration tests
-        working-directory: integration_test
-        run: flutter analyze --no-pub
-
-      - name: Upload integration-test lockfile
+      - name: Upload signed preflight APKs
         uses: actions/upload-artifact@v7
         with:
-          name: sumi-integration-lock
-          path: integration_test/pubspec.lock
+          name: sumi-preflight-apks
+          path: build/preflight/*
           if-no-files-found: error
           retention-days: 7
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: sumi-debug-apk
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
 
   lockfile:
     name: Commit dependency lockfile
@@ -121,34 +176,25 @@ jobs:
           name: sumi-pub-lock
           path: .sumi-lock
 
-      - name: Download integration-test lockfile
-        uses: actions/download-artifact@v8
-        with:
-          name: sumi-integration-lock
-          path: .sumi-integration-lock
-
-      - name: Commit dependency lockfiles when changed
+      - name: Commit dependency lockfile when changed
         run: |
           test -s .sumi-lock/pubspec.lock
-          test -s .sumi-integration-lock/pubspec.lock
           cp .sumi-lock/pubspec.lock pubspec.lock
-          cp .sumi-integration-lock/pubspec.lock integration_test/pubspec.lock
-          git add pubspec.lock integration_test/pubspec.lock
+          git add pubspec.lock
           if git diff --cached --quiet; then
-            echo "Dependency lockfiles are already up to date"
+            echo "Dependency lockfile is already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: pin Flutter dependency lockfiles"
+          git commit -m "build: pin Flutter dependency lockfile"
           git push
-
 
   singbox-integration:
     name: Validate native sing-box configuration on Android
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -160,7 +206,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -175,18 +221,49 @@ jobs:
           flutter-version: "3.50.3"
           cache: true
 
-      - name: Download integration-test lockfile
+      - name: Prepare isolated integration-test copy
+        run: |
+          HOST_DIR="$RUNNER_TEMP/sumi-integration-host"
+          mkdir -p "$HOST_DIR"
+          tar --exclude=.git --exclude=.dart_tool --exclude=build -cf - . | tar -xf - -C "$HOST_DIR"
+          echo "SUMI_INTEGRATION_HOST=$HOST_DIR" >> "$GITHUB_ENV"
+
+      - name: Download root dependency lockfile
         uses: actions/download-artifact@v8
         with:
-          name: sumi-integration-lock
-          path: .sumi-integration-lock
+          name: sumi-pub-lock
+          path: ${{ runner.temp }}/sumi-lock
 
-      - name: Restore integration-test lockfile
-        run: cp .sumi-integration-lock/pubspec.lock integration_test/pubspec.lock
+      - name: Add test-only SDK dependency and analyze integration tests
+        working-directory: ${{ runner.temp }}/sumi-integration-host
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Resolve integration-test packages
-        working-directory: integration_test
-        run: flutter pub get --enforce-lockfile
+          path = Path("pubspec.yaml")
+          content = path.read_text()
+          marker = "dev_dependencies:\n"
+          dependency = "  integration_test:\n    sdk: flutter\n"
+          if marker not in content:
+              raise SystemExit("pubspec.yaml has no dev_dependencies section")
+          if dependency not in content:
+              content = content.replace(marker, marker + dependency, 1)
+          path.write_text(content)
+          PY
+          cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
+          flutter pub get
+          bash tool/patch_flutter_singbox_android.sh "$PWD"
+          flutter analyze --no-pub integration_test
+
+      - name: Download stable sing-box AAR
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-stable-libbox-aar
+          path: ${{ runner.temp }}/sumi-singbox
+
+      - name: Install stable sing-box AAR
+        working-directory: ${{ runner.temp }}/sumi-integration-host
+        run: bash tool/install_stable_singbox_aar.sh "$RUNNER_TEMP/sumi-singbox"
 
       - name: Enable KVM
         run: |
@@ -203,7 +280,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -camera-back none
-          script: cd integration_test && timeout 300s flutter test --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554
+          script: cd "$RUNNER_TEMP/sumi-integration-host" && EXPECTED_CORE_VERSION="$(sed 's/^v//' "$RUNNER_TEMP/sumi-singbox/SINGBOX_VERSION")" && test -n "$EXPECTED_CORE_VERSION" && timeout 300s flutter test --no-pub --reporter expanded --dart-define=REQUIRE_STABLE_SINGBOX_CORE=true --dart-define=EXPECTED_SINGBOX_VERSION="$EXPECTED_CORE_VERSION" integration_test/singbox_config_test.dart -d emulator-5554
 
   release:
     name: Sign and publish Android APKs
@@ -222,11 +299,13 @@ jobs:
           SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
+          SUMI_FIELD_TEST_APPROVED_SHA: ${{ secrets.SUMI_FIELD_TEST_APPROVED_SHA }}
         run: |
           test -n "$SUMI_KEYSTORE_BASE64" || (echo "Missing SUMI_KEYSTORE_BASE64 repository secret" && exit 1)
           test -n "$SUMI_KEYSTORE_PASSWORD" || (echo "Missing SUMI_KEYSTORE_PASSWORD repository secret" && exit 1)
           test -n "$SUMI_KEY_ALIAS" || (echo "Missing SUMI_KEY_ALIAS repository secret" && exit 1)
           test -n "$SUMI_KEY_PASSWORD" || (echo "Missing SUMI_KEY_PASSWORD repository secret" && exit 1)
+          test "$SUMI_FIELD_TEST_APPROVED_SHA" = "$GITHUB_SHA" || (echo "Set SUMI_FIELD_TEST_APPROVED_SHA to the exact commit SHA tested on a physical Android device" && exit 1)
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -235,7 +314,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -250,11 +329,24 @@ jobs:
           flutter-version: "3.50.3"
           cache: true
 
+      - name: Download root dependency lockfile
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-pub-lock
+          path: ${{ runner.temp }}/sumi-lock
+
+      - name: Download stable sing-box AAR
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-stable-libbox-aar
+          path: ${{ runner.temp }}/sumi-singbox
+
       - name: Configure signing
         env:
           SUMI_KEYSTORE_BASE64: ${{ secrets.SUMI_KEYSTORE_BASE64 }}
         run: |
           echo "$SUMI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sumi-release.jks"
+          test -s "$RUNNER_TEMP/sumi-release.jks"
           echo "SUMI_KEYSTORE_PATH=$RUNNER_TEMP/sumi-release.jks" >> "$GITHUB_ENV"
 
       - name: Resolve release version
@@ -274,8 +366,11 @@ jobs:
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
         run: |
-          flutter pub get
-          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE"
+          cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
+          flutter pub get --enforce-lockfile
+          bash tool/patch_flutter_singbox_android.sh "$PWD"
+          bash tool/install_stable_singbox_aar.sh "$RUNNER_TEMP/sumi-singbox"
+          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE" --dart-define=APP_VERSION="$VERSION"
 
       - name: Verify APK signatures
         run: |

@@ -6,6 +6,10 @@
 
 - Импорт VLESS share links: `vless://...`, ссылка без схемы (`UUID@host:port?... `), несколько строк или base64-подписка.
 - Импорт HTTPS-ссылок подписки, содержащих VLESS share links.
+- VLESS: TCP, WebSocket, gRPC, HTTP, HTTPUpgrade и QUIC; защита без TLS, TLS и REALITY; flow Vision.
+- UDP packet encoding: стандартный XUDP, явные `xudp` и `packetaddr`.
+- XHTTP и неизвестные транспорты отклоняются при импорте, а не превращаются в заведомо некорректный конфиг.
+- Ограничения импорта: до 2 МБ на ключ/подписку, до 64 строк и до 64 сохранённых серверов.
 - Выбор сохранённого сервера и подключение через Android `VpnService`.
 - Выбор DNS: Cloudflare, Google или AdGuard. Новое значение применяется при следующем подключении.
 - UUID выбранного VLESS-профиля отображается в настройках и доступен для копирования. Это идентификатор ключа, а не аккаунт SumiVPN.
@@ -29,16 +33,20 @@
 
 - Android 7.0 / API 24 или новее.
 - Flutter 3.50.3 (версия закреплена в CI), Dart из этой поставки.
-- Android SDK и JDK 17.
+- Android SDK, Android NDK r28 и JDK 17.
+- Go 1.26.11, Git и Python 3 для сборки стабильного Android AAR sing-box.
 
 ## Запуск локально
 
 ```bash
 flutter pub get
-flutter analyze
+bash tool/build_android_singbox.sh
+flutter analyze lib test
 flutter test
 flutter run
 ```
+
+Скрипт фиксирует исходный commit `v1.14.9`, ограничивает upstream build tags набором, необходимым SumiVPN, собирает `libbox.aar` и заменяет AAR в локальном Pub cache. На Windows запускай его из Git Bash или WSL после настройки `ANDROID_HOME` и `ANDROID_NDK_HOME`. CI выполняет ту же сборку автоматически.
 
 Release APK:
 
@@ -46,11 +54,13 @@ Release APK:
 flutter build apk --release --split-per-abi
 ```
 
-Без настроенного release keystore локальная release-сборка не предназначена для распространения. Подписанные APK для пользователей публикуются через GitHub Actions после настройки четырёх secrets ниже.
+Перед локальной release-сборкой сначала выполни `bash tool/build_android_singbox.sh`, чтобы APK использовал стабильное ядро. Без настроенного release keystore локальная сборка не предназначена для распространения. Подписанные APK для пользователей публикуются через GitHub Actions после настройки signing secrets и прохождения проверок ниже.
 
 ## Релизная подпись
 
-GitHub Actions выполняет анализ, тесты и ARM64 debug-сборку на push/PR. Релиз создаётся только для тега формата `vX.Y.Z`; workflow подставляет версию из тега и монотонный `versionCode` из номера запуска.
+GitHub Actions собирает стабильный Android AAR sing-box из закреплённого upstream commit, затем использует этот же артефакт в анализе, unit-тестах, Android Emulator и сборке APK. На push/PR собираются ARM64 debug и ARMv7/ARM64 release preflight APK; релиз создаётся только для тега `vX.Y.Z`, после повторной проверки stable core, field-test approval и подписи. Версия приложения берётся из тега, `versionCode` — из номера workflow run.
+
+Для проверки на физическом телефоне CI также подписывает preflight APK временным тестовым ключом, который создаётся заново для каждого запуска. Артефакт `sumi-preflight-apks` содержит ARM64 и ARMv7 APK и SHA-256. Это **не production-подпись**: тестовый APK нельзя обновить production APK. Перед установкой production-версии удали тестовую сборку; затем установи релиз, подписанный постоянным keystore проекта.
 
 Перед первым релизом создай отдельный release keystore локально. Пример для JDK 17:
 
@@ -77,6 +87,28 @@ keytool -genkeypair -v \
 - `SUMI_KEYSTORE_PASSWORD` — пароль keystore.
 - `SUMI_KEY_ALIAS` — `sumi` (или выбранный alias).
 - `SUMI_KEY_PASSWORD` — пароль ключа.
+- `SUMI_FIELD_TEST_APPROVED_SHA` — полный commit SHA, который был установлен на физическое Android-устройство и прошёл весь checklist ниже. Перед созданием release-тега получи SHA через `git rev-parse HEAD`; значение секрета должно точно совпадать с commit, на который указывает тег. Старое подтверждение от другого commit не подходит.
+
+### Проверка перед релизом
+
+В workflow artifact `sumi-preflight-apks` лежат подписанные временным CI-ключом тестовые сборки для ARM64 и ARMv7. Для ARM64 установка через ADB:
+
+```bash
+adb install sumi-vpn-arm64-preflight.apk
+```
+
+Тестовый ключ создаётся заново для каждого CI-запуска. Поэтому перед установкой другой preflight-сборки из нового запуска удали старую; перед установкой production APK тестовую сборку также нужно удалить. Временная подпись никогда не используется для production-релизов.
+
+Установи тестовую сборку на физический телефон с реальным VLESS-сервером и проверь:
+
+1. Импорт рабочего VLESS-ключа и корректность отображения выбранного сервера.
+2. Запрос системного VPN-разрешения, подключение, реальную загрузку сайтов и передачу трафика.
+3. Открытие IPv4- и IPv6-ресурсов, работу DNS и выбранного DNS-профиля.
+4. Переключение Wi-Fi/мобильной сети, блокировку экрана, пробуждение и восстановление соединения.
+5. Отключение из приложения и системного уведомления; после отключения трафик должен идти напрямую.
+6. Повторное подключение после принудительного закрытия приложения и перезагрузки телефона.
+
+Если какой-либо пункт не пройден, не устанавливай `SUMI_FIELD_TEST_APPROVED_SHA`. Gate сравнивает его с `GITHUB_SHA` релизного тега, поэтому подтверждение нельзя случайно перенести на другой commit. Этот механизм фиксирует ручное подтверждение владельца проекта и не заменяет саму проверку.
 
 Публикация:
 
@@ -85,20 +117,24 @@ git tag v0.0.1
 git push origin v0.0.1
 ```
 
-Workflow собирает отдельно APK для ARM64 и ARMv7, вычисляет SHA-256 и прикладывает файлы к GitHub Release. Без всех четырёх secrets релизный job завершится ошибкой, а не опубликует APK с временной debug-подписью.
+Workflow собирает отдельно APK для ARM64 и ARMv7, проверяет подписи, вычисляет SHA-256 и прикладывает файлы к GitHub Release. Без четырёх signing secrets и `SUMI_FIELD_TEST_APPROVED_SHA`, совпадающего с точным `GITHUB_SHA` релизного тега, release job завершится ошибкой и не опубликует APK.
 
 ## Важные ограничения
 
 - У приложения нет аккаунтов, биллинга и собственной проверки подписки. UUID в настройках — идентификатор выбранного VLESS-профиля.
 - Приложение не содержит собственного backend, биллинга или панели управления аккаунтом.
 - Поддержка конкретной VLESS-конфигурации зависит от транспорта и параметров сервера. Конфигурация проверяется встроенным sing-box до запуска.
-- Успешная сборка не заменяет проверку на реальном устройстве: нужны тесты IPv4/IPv6, DNS, смены сети, сна устройства и переподключения с реальными узлами.
+- Успешная сборка и Android Emulator не заменяют проверку на реальном устройстве: нужны тесты IPv4/IPv6, DNS, смены сети, сна устройства и переподключения с реальными узлами. В CI нет реального VLESS-сервера и не выполняется end-to-end проверка прохождения пользовательского трафика.
+- Автоматический запуск VPN после перезагрузки и Android Always-on VPN в этой версии не поддерживаются; подключение запускается пользователем из приложения.
+- В upstream `flutter_singbox_client` закреплённый AAR содержит `sing-box 1.14.0-alpha.20`, поэтому он не попадает в APK. `tool/build_android_singbox.sh` заменяет его на Android `libbox.aar`, собранный из официального стабильного `sing-box v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`). Для SumiVPN включены Android TUN, VLESS, uTLS и QUIC; неиспользуемые Naive/Cronet, Tailscale, OpenVPN/OpenConnect, Clash API и USB/IP исключены. CI передаёт одинаковый AAR в Android Emulator и APK build.
 - В текущем проекте нет заявления о прохождении Google Play VPN declaration или публикации в Google Play.
 
 ## Структура
 
 - `lib/` — приложение, модели, VLESS parser и генератор sing-box config.
 - `test/` — unit-тесты парсера и генератора конфигурации.
-- `integration_test/` — отдельный Flutter-пакет для нативной проверки sing-box в Android Emulator. Запуск после старта Android Emulator: `cd integration_test && flutter pub get && flutter test --reporter expanded integration_test/singbox_config_test.dart`.
-- `.github/workflows/` — CI, сборка APK и подписанная публикация по тегу.
+- `integration_test/` — проверки встроенного sing-box в Android Emulator. CI запускает их в изолированной временной копии приложения с тем же Android host project. Зависимость `integration_test` намеренно не добавлена в production `pubspec.yaml`: она регистрирует тестовый Android-плагин, который не должен попадать в релизный APK. Тесты проверяют принятие конфигураций ядром, но не подтверждают подключение к реальному VPN-серверу.
+- `tool/build_android_singbox.sh` — сборка закреплённого стабильного Android `libbox.aar`.
+- `tool/patch_flutter_singbox_android.sh` — идемпотентный Android adapter для стабильного sing-box API; неиспользуемые Tailscale SSH, platform shell и bridge отключены.
+- `.github/workflows/` — CI, сборка нативного ядра, APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.

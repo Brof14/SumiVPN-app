@@ -1,15 +1,30 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission
+        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
+        tools:node="remove" />
 
     <application
-        android:label="Sumi"
+        android:label="SumiVPN"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:theme="@style/LaunchTheme">
+
+        <!-- This app does not persist VPN configuration for OS-managed restart. -->
+        <service android:name="dev.amirzr.singbox.service.SingboxVPNService">
+            <property
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                tools:node="remove" />
+        </service>
+        <receiver
+            android:name="dev.amirzr.singbox.receivers.BootReceiver"
+            tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

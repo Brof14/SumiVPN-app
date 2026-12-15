@@ -11,6 +11,13 @@ def hasReleaseSigning = [
     "SUMI_KEY_PASSWORD"
 ].every { System.getenv(it)?.trim() }
 
+def hasPreflightSigning = [
+    "SUMI_PREFLIGHT_KEYSTORE_PATH",
+    "SUMI_PREFLIGHT_KEYSTORE_PASSWORD",
+    "SUMI_PREFLIGHT_KEY_ALIAS",
+    "SUMI_PREFLIGHT_KEY_PASSWORD"
+].every { System.getenv(it)?.trim() }
+
 android {
     namespace "dev.sumi.vpn"
     compileSdk flutter.compileSdkVersion
@@ -36,13 +43,21 @@ android {
         versionName flutter.versionName
     }
 
-    if (hasReleaseSigning) {
-        signingConfigs {
+    signingConfigs {
+        if (hasReleaseSigning) {
             release {
                 storeFile file(System.getenv("SUMI_KEYSTORE_PATH"))
                 storePassword System.getenv("SUMI_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("SUMI_KEY_ALIAS")
                 keyPassword System.getenv("SUMI_KEY_PASSWORD")
+            }
+        }
+        if (hasPreflightSigning) {
+            preflight {
+                storeFile file(System.getenv("SUMI_PREFLIGHT_KEYSTORE_PATH"))
+                storePassword System.getenv("SUMI_PREFLIGHT_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SUMI_PREFLIGHT_KEY_ALIAS")
+                keyPassword System.getenv("SUMI_PREFLIGHT_KEY_PASSWORD")
             }
         }
     }
@@ -53,6 +68,8 @@ android {
             shrinkResources false
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
+            } else if (hasPreflightSigning) {
+                signingConfig signingConfigs.preflight
             }
         }
     }

@@ -18,6 +18,7 @@ class SumiController extends ChangeNotifier {
   static const _serversKey = 'sumi.servers.v1';
   static const _selectedServerKey = 'sumi.selected_server.v1';
   static const _dnsKey = 'sumi.dns.v1';
+  static const _maxSavedServers = 64;
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -38,6 +39,7 @@ class SumiController extends ChangeNotifier {
   String _coreVersion = '';
   bool _initializing = true;
   bool _busy = false;
+  Future<void>? _initializationFuture;
 
   List<SumiServer> get servers => List.unmodifiable(_servers);
   SumiDns get dns => _dns;
@@ -64,9 +66,17 @@ class SumiController extends ChangeNotifier {
     return _servers.isEmpty ? null : _servers.first;
   }
 
-  Future<void> initialize() async {
-    if (_initializing && _subscriptions.isNotEmpty) return;
+  Future<void> initialize() {
+    if (!_initializing && _subscriptions.isNotEmpty) {
+      return Future<void>.value();
+    }
+    return _initializationFuture ??=
+        Future<void>.microtask(_initialize).whenComplete(() {
+      _initializationFuture = null;
+    });
+  }
 
+  Future<void> _initialize() async {
     _initializing = true;
     _initializationError = null;
     notifyListeners();
@@ -111,6 +121,14 @@ class SumiController extends ChangeNotifier {
 
       _handleServiceState(await _client.getServiceState());
     } catch (error) {
+      for (final subscription in _subscriptions) {
+        try {
+          await subscription.cancel();
+        } catch (_) {
+          // Continue cleanup so a manual retry can attach fresh listeners.
+        }
+      }
+      _subscriptions.clear();
       _initializationError = _friendlyError(error);
     } finally {
       _initializing = false;
@@ -157,11 +175,26 @@ class SumiController extends ChangeNotifier {
       final existing = _servers.map((server) => server.id).toSet();
       final added = parsed.where((server) => !existing.contains(server.id)).toList();
 
+      if (_servers.length + added.length > _maxSavedServers) {
+        throw const VlessParseException(
+          'На устройстве можно сохранить не более 64 серверов. '
+          'Удалите ненужные профили и попробуйте ещё раз.',
+        );
+      }
+
       if (added.isNotEmpty) {
-        _servers = [..._servers, ...added];
-        _selectedServerId ??= added.first.id;
-        await _persistServers();
-        await _storage.write(key: _selectedServerKey, value: _selectedServerId);
+        final nextServers = [..._servers, ...added];
+        final nextSelectedServerId = _selectedServerId ?? added.first.id;
+        await _storage.write(
+          key: _serversKey,
+          value: jsonEncode(nextServers.map((server) => server.toJson()).toList()),
+        );
+        await _storage.write(
+          key: _selectedServerKey,
+          value: nextSelectedServerId,
+        );
+        _servers = nextServers;
+        _selectedServerId = nextSelectedServerId;
       }
       return added.length;
     } catch (error) {
@@ -176,10 +209,16 @@ class SumiController extends ChangeNotifier {
   Future<String> _downloadSubscription(Uri initialUri) async {
     const maxBytes = 2 * 1024 * 1024;
     final client = http.Client();
+    final deadline = DateTime.now().add(const Duration(seconds: 60));
     var uri = initialUri;
 
     try {
       for (var redirectCount = 0; redirectCount <= 3; redirectCount++) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw const VlessParseException(
+            'Загрузка подписки заняла слишком много времени.',
+          );
+        }
         final request = http.Request('GET', uri)
           ..followRedirects = false
           ..headers['User-Agent'] = 'SumiVPN/1.0';
@@ -231,6 +270,11 @@ class SumiController extends ChangeNotifier {
           await for (final chunk in response.stream.timeout(
             const Duration(seconds: 20),
           )) {
+            if (DateTime.now().isAfter(deadline)) {
+              throw const VlessParseException(
+                'Загрузка подписки заняла слишком много времени.',
+              );
+            }
             receivedBytes += chunk.length;
             if (receivedBytes > maxBytes) {
               throw const VlessParseException(
@@ -273,8 +317,8 @@ class SumiController extends ChangeNotifier {
     var succeeded = false;
     try {
       if (connected) await _client.disconnect();
-      _selectedServerId = id;
       await _storage.write(key: _selectedServerKey, value: id);
+      _selectedServerId = id;
       succeeded = true;
     } catch (error) {
       _lastError = _friendlyError(error);
@@ -323,10 +367,24 @@ class SumiController extends ChangeNotifier {
     }
   }
 
-  Future<void> setDns(SumiDns value) async {
-    _dns = value;
-    await _storage.write(key: _dnsKey, value: value.name);
+  Future<bool> setDns(SumiDns value) async {
+    if (_busy || transitioning) return false;
+    if (_dns == value) return true;
+
+    _busy = true;
     notifyListeners();
+    try {
+      await _storage.write(key: _dnsKey, value: value.name);
+      _dns = value;
+      _lastError = null;
+      return true;
+    } catch (error) {
+      _lastError = _friendlyError(error);
+      return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
   }
 
   Future<void> toggleConnection() async {
@@ -390,13 +448,6 @@ class SumiController extends ChangeNotifier {
   void clearError() {
     _lastError = null;
     notifyListeners();
-  }
-
-  Future<void> _persistServers() async {
-    await _storage.write(
-      key: _serversKey,
-      value: jsonEncode(_servers.map((server) => server.toJson()).toList()),
-    );
   }
 
   void _handleServiceState(ServiceState state) {

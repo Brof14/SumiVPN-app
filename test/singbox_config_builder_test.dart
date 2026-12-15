@@ -44,6 +44,22 @@ void main() {
     expect(grpcTransport['service_name'], 'edge');
   });
 
+  test('preserves explicit VLESS packet encoding in sing-box config', () {
+    final server = VlessUriParser.parse(
+      'vless://00000000-0000-4000-8000-000000000012@vpn.example.com:443'
+      '?packet_encoding=packetaddr',
+    );
+    final config = jsonDecode(
+      SingBoxConfigBuilder.build(
+        server: server,
+        dns: SumiDns.cloudflare,
+      ),
+    ) as Map<String, dynamic>;
+    final outbound = (config['outbounds'] as List).first as Map;
+
+    expect(outbound['packet_encoding'], 'packetaddr');
+  });
+
   test('builds a sing-box TUN config for VLESS REALITY and selected DNS', () {
     final server = VlessUriParser.parse(
       'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443'

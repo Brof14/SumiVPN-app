@@ -378,7 +378,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                               ),
                             ),
                             subtitle: Text(
-                              '${server.host}:${server.port}',
+                              _formatServerAddress(server),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -399,7 +399,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                   size: 19,
                                 ),
                                 PopupMenuButton<String>(
-                                  enabled: !controller.busy,
+                                  enabled: !controller.busy && !controller.transitioning,
                                   tooltip: 'Действия с сервером',
                                   icon: const Icon(
                                     Icons.more_horiz_rounded,
@@ -477,7 +477,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                 ),
                               ],
                             ),
-                            onTap: controller.busy
+                            onTap: controller.busy || controller.transitioning
                                 ? null
                                 : () async {
                                     if (selected) {
@@ -550,7 +550,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: controller.busy
+                      onPressed: controller.busy || controller.transitioning
                           ? null
                           : () {
                               Navigator.of(sheetContext).pop();
@@ -604,6 +604,24 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatServerAddress(SumiServer server) {
+  final host = server.host.contains(':') ? '[${server.host}]' : server.host;
+  return '$host:${server.port}';
+}
+
+String _serverCountLabel(int count) {
+  final lastTwo = count % 100;
+  final lastDigit = count % 10;
+  final noun = lastTwo >= 11 && lastTwo <= 14
+      ? 'серверов'
+      : lastDigit == 1
+          ? 'сервер'
+          : lastDigit >= 2 && lastDigit <= 4
+              ? 'сервера'
+              : 'серверов';
+  return '$count $noun';
 }
 
 class _ServerSelector extends StatelessWidget {
@@ -669,7 +687,7 @@ class _ServerSelector extends StatelessWidget {
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : '${server?.host ?? ''}:${server?.port ?? ''} · ${count == 1 ? '1 сервер' : 'серверов: $count'}',
+                          : '${_formatServerAddress(server!)} · ${_serverCountLabel(count)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

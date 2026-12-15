@@ -56,6 +56,7 @@ class VlessUriParser {
 
     final servers = <SumiServer>[];
     final seen = <String>{};
+    String? firstVlessError;
 
     for (final rawLine in lines) {
       final line = rawLine.trim();
@@ -70,9 +71,10 @@ class VlessUriParser {
       final SumiServer server;
       try {
         server = parse(line);
-      } on VlessParseException {
+      } on VlessParseException catch (error) {
         // A subscription may contain comments or entries for other protocols.
         // Valid VLESS entries are still imported; invalid entries are skipped.
+        firstVlessError ??= error.message;
         continue;
       }
 
@@ -87,8 +89,9 @@ class VlessUriParser {
     }
 
     if (servers.isEmpty) {
-      throw const VlessParseException(
-        'Не удалось найти корректный VLESS-ключ. Проверьте ссылку и попробуйте ещё раз.',
+      throw VlessParseException(
+        firstVlessError ??
+            'Не удалось найти корректный VLESS-ключ. Проверьте ссылку и попробуйте ещё раз.',
       );
     }
     return servers;
@@ -134,7 +137,14 @@ class VlessUriParser {
       );
     }
 
-    final port = uri.hasPort ? uri.port : 0;
+    final int port;
+    try {
+      port = uri.hasPort ? uri.port : 0;
+    } on FormatException {
+      throw const VlessParseException(
+        'В VLESS-ссылке указан некорректный порт.',
+      );
+    }
     if (port < 1 || port > 65535) {
       throw const VlessParseException(
         'В VLESS-ссылке указан некорректный порт.',
@@ -148,8 +158,17 @@ class VlessUriParser {
       );
     }
 
+    final Map<String, String> queryParameters;
+    try {
+      queryParameters = uri.queryParameters;
+    } on FormatException {
+      throw const VlessParseException(
+        'В VLESS-ссылке есть некорректные параметры.',
+      );
+    }
+
     final parameters = Map<String, String>.fromEntries(
-      uri.queryParameters.entries.map((entry) {
+      queryParameters.entries.map((entry) {
         final key = entry.key.toLowerCase();
         final value = const {'security', 'type', 'flow'}.contains(key)
             ? entry.value.toLowerCase()
@@ -176,6 +195,14 @@ class VlessUriParser {
     if (flow.isNotEmpty && flow != 'xtls-rprx-vision') {
       throw const VlessParseException(
         'Указан неподдерживаемый VLESS flow.',
+      );
+    }
+
+    final packetEncoding = parameters['packet_encoding'];
+    if (packetEncoding != null &&
+        !{'', 'packetaddr', 'xudp'}.contains(packetEncoding)) {
+      throw const VlessParseException(
+        'Указан неподдерживаемый VLESS packet encoding.',
       );
     }
 
