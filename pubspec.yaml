@@ -1,5 +1,5 @@
 name: sumi_vpn
-description: Minimal Android VLESS client powered by sing-box.
+description: Android sing-box VPN client with provider subscription management.
 publish_to: 'none'
 version: 0.0.1+1
 
