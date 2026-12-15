@@ -262,7 +262,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -camera-back none
-          script: cd "$RUNNER_TEMP/sumi-integration-host" && if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then timeout 300s flutter test --no-pub --reporter expanded --dart-define=REQUIRE_STABLE_SINGBOX_CORE=true integration_test/singbox_config_test.dart -d emulator-5554; else timeout 300s flutter test --no-pub --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554; fi
+          script: cd "$RUNNER_TEMP/sumi-integration-host" && timeout 300s flutter test --no-pub --reporter expanded --dart-define=REQUIRE_STABLE_SINGBOX_CORE=true integration_test/singbox_config_test.dart -d emulator-5554
 
   release:
     name: Sign and publish Android APKs
@@ -281,13 +281,13 @@ jobs:
           SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
-          SUMI_FIELD_TEST_APPROVED: ${{ secrets.SUMI_FIELD_TEST_APPROVED }}
+          SUMI_FIELD_TEST_APPROVED_SHA: ${{ secrets.SUMI_FIELD_TEST_APPROVED_SHA }}
         run: |
           test -n "$SUMI_KEYSTORE_BASE64" || (echo "Missing SUMI_KEYSTORE_BASE64 repository secret" && exit 1)
           test -n "$SUMI_KEYSTORE_PASSWORD" || (echo "Missing SUMI_KEYSTORE_PASSWORD repository secret" && exit 1)
           test -n "$SUMI_KEY_ALIAS" || (echo "Missing SUMI_KEY_ALIAS repository secret" && exit 1)
           test -n "$SUMI_KEY_PASSWORD" || (echo "Missing SUMI_KEY_PASSWORD repository secret" && exit 1)
-          test "$SUMI_FIELD_TEST_APPROVED" = "YES" || (echo "Set SUMI_FIELD_TEST_APPROVED=YES only after completing the real-device test checklist in README.md" && exit 1)
+          test "$SUMI_FIELD_TEST_APPROVED_SHA" = "$GITHUB_SHA" || (echo "Set SUMI_FIELD_TEST_APPROVED_SHA to the exact commit SHA tested on a physical Android device" && exit 1)
 
       - name: Set up Java
         uses: actions/setup-java@v6
