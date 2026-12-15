@@ -99,9 +99,9 @@ class VlessUriParser {
     final lowerValue = value.toLowerCase();
 
     if (lowerValue.startsWith('vless/')) {
-      value = 'vless://' + value.substring('vless/'.length);
+      value = 'vless://${value.substring('vless/'.length)}';
     } else if (!lowerValue.startsWith('vless://')) {
-      value = 'vless://' + value;
+      value = 'vless://$value';
     }
 
     final Uri uri;
