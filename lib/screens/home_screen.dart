@@ -399,7 +399,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                   size: 19,
                                 ),
                                 PopupMenuButton<String>(
-                                  enabled: !controller.busy,
+                                  enabled: !controller.busy && !controller.transitioning,
                                   tooltip: 'Действия с сервером',
                                   icon: const Icon(
                                     Icons.more_horiz_rounded,
@@ -477,7 +477,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                 ),
                               ],
                             ),
-                            onTap: controller.busy
+                            onTap: controller.busy || controller.transitioning
                                 ? null
                                 : () async {
                                     if (selected) {
@@ -550,7 +550,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: controller.busy
+                      onPressed: controller.busy || controller.transitioning
                           ? null
                           : () {
                               Navigator.of(sheetContext).pop();
