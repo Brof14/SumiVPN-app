@@ -6,6 +6,44 @@ import 'package:sumi_vpn/services/singbox_config_builder.dart';
 import 'package:sumi_vpn/services/vless_uri_parser.dart';
 
 void main() {
+  test('normalizes camelCase VLESS query keys for REALITY and gRPC', () {
+    final reality = VlessUriParser.parse(
+      'VLESS://00000000-0000-4000-8000-000000000010@vpn.example.com:443'
+      '?SECURITY=REALITY&PUBLICKEY=publicKeyValue&SHORTID=abcd'
+      '&SERVERNAME=cdn.example.com&ALLOWINSECURE=true#Reality',
+    );
+    final realityConfig = jsonDecode(
+      SingBoxConfigBuilder.build(
+        server: reality,
+        dns: SumiDns.cloudflare,
+      ),
+    ) as Map<String, dynamic>;
+    final realityOutbound = (realityConfig['outbounds'] as List).first as Map;
+    final realityTls = realityOutbound['tls'] as Map;
+    final realityOptions = realityTls['reality'] as Map;
+
+    expect(realityTls['server_name'], 'cdn.example.com');
+    expect(realityTls['insecure'], isTrue);
+    expect(realityOptions['public_key'], 'publicKeyValue');
+    expect(realityOptions['short_id'], 'abcd');
+
+    final grpc = VlessUriParser.parse(
+      'vless://00000000-0000-4000-8000-000000000011@vpn.example.com:443'
+      '?SECURITY=TLS&TYPE=GRPC&SERVICENAME=edge',
+    );
+    final grpcConfig = jsonDecode(
+      SingBoxConfigBuilder.build(
+        server: grpc,
+        dns: SumiDns.google,
+      ),
+    ) as Map<String, dynamic>;
+    final grpcOutbound = (grpcConfig['outbounds'] as List).first as Map;
+    final grpcTransport = grpcOutbound['transport'] as Map;
+
+    expect(grpcTransport['type'], 'grpc');
+    expect(grpcTransport['service_name'], 'edge');
+  });
+
   test('builds a sing-box TUN config for VLESS REALITY and selected DNS', () {
     final server = VlessUriParser.parse(
       'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443'
