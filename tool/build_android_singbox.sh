@@ -80,8 +80,6 @@ fi
 echo "Building sing-box $SINGBOX_VERSION ($SINGBOX_COMMIT) for Android."
 echo "Flutter plugin: $PLUGIN_DIR"
 
-bash "$PROJECT_ROOT/tool/patch_flutter_singbox_client.sh"
-
 git clone --filter=blob:none --depth 1 --branch "$SINGBOX_VERSION" \
   https://github.com/SagerNet/sing-box.git "$SINGBOX_DIR"
 
