@@ -123,7 +123,7 @@ class SumiController extends ChangeNotifier {
       final uri = Uri.tryParse(trimmed);
       if (uri != null &&
           (uri.scheme == 'https' || uri.scheme == 'http') &&
-          !trimmed.contains('@')) {
+          uri.host.isNotEmpty) {
         if (uri.scheme != 'https') {
           throw const VlessParseException(
             'Ссылки подписок должны использовать HTTPS.',
