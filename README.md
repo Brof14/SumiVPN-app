@@ -99,6 +99,6 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, вычис
 
 - `lib/` — приложение, модели, VLESS parser и генератор sing-box config.
 - `test/` — unit-тесты парсера и генератора конфигурации.
-- `integration_test/` — Android Emulator tests in the root Flutter application, using the same Android host project as the shipped APK. Run from the repository root with an Android Emulator: `flutter test --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554`. These tests check whether the bundled sing-box core accepts the generated configurations; they do not prove connectivity to a production VPN server.
+- `integration_test/` — тесты встроенного sing-box в Android Emulator, запускаемые из корневого Flutter-проекта и использующие тот же Android host project, что и APK. Запуск из корня репозитория при работающем эмуляторе: `flutter test --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554`. Тесты проверяют принятие конфигураций ядром, но не подтверждают подключение к реальному VPN-серверу.
 - `.github/workflows/` — CI, сборка APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.
