@@ -86,7 +86,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final scale =
-                        (constraints.maxWidth / 576).clamp(0.72, 1.0).toDouble();
+                        (constraints.maxWidth / 576).clamp(0.5, 1.0).toDouble();
                     final compact = constraints.maxHeight < 900 * scale;
                     return Center(
                       child: ConstrainedBox(
@@ -1872,27 +1872,40 @@ class _CountryFlagPainter extends CustomPainter {
 class _IceCardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    final scale = size.height / 106;
     final path = Path()
-      ..moveTo(12, 3)
-      ..cubicTo(size.width * 0.16, 0, size.width * 0.18, 7, size.width * 0.29, 4)
-      ..cubicTo(size.width * 0.42, 0, size.width * 0.45, 8, size.width * 0.57, 4)
-      ..cubicTo(size.width * 0.72, 0, size.width * 0.77, 8, size.width - 12, 3);
+      ..moveTo(12 * scale, 3 * scale)
+      ..cubicTo(
+        size.width * 0.16, 0,
+        size.width * 0.18, 7 * scale,
+        size.width * 0.29, 4 * scale,
+      )
+      ..cubicTo(
+        size.width * 0.42, 0,
+        size.width * 0.45, 8 * scale,
+        size.width * 0.57, 4 * scale,
+      )
+      ..cubicTo(
+        size.width * 0.72, 0,
+        size.width * 0.77, 8 * scale,
+        size.width - 12 * scale, 3 * scale,
+      );
     canvas.drawPath(
       path,
       Paint()
         ..color = SumiColors.ice
-        ..strokeWidth = 4
+        ..strokeWidth = 4 * scale
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke,
     );
     canvas.drawCircle(
-      Offset(size.width * 0.20, 5),
-      3,
+      Offset(size.width * 0.20, 5 * scale),
+      3 * scale,
       Paint()..color = Colors.white.withValues(alpha: 0.75),
     );
     canvas.drawCircle(
-      Offset(size.width * 0.74, 4),
-      2.3,
+      Offset(size.width * 0.74, 4 * scale),
+      2.3 * scale,
       Paint()..color = SumiColors.iceGlow,
     );
   }
@@ -1906,16 +1919,17 @@ class _PowerIcePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final scale = size.width / 230;
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 2;
-    final ringRect = Rect.fromCircle(center: center, radius: radius - 1);
+    final radius = size.width / 2 - 2 * scale;
+    final ringRect = Rect.fromCircle(center: center, radius: radius - scale);
     canvas.drawCircle(
       center,
       radius,
       Paint()
         ..color = Colors.white.withValues(alpha: 0.72)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2,
+        ..strokeWidth = 3.2 * scale,
     );
     canvas.drawArc(
       ringRect,
@@ -1924,7 +1938,7 @@ class _PowerIcePainter extends CustomPainter {
       false,
       Paint()
         ..color = SumiColors.ice
-        ..strokeWidth = 7
+        ..strokeWidth = 7 * scale
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke,
     );
@@ -1935,23 +1949,23 @@ class _PowerIcePainter extends CustomPainter {
     ]) {
       canvas.drawCircle(
         point,
-        4.2,
+        4.2 * scale,
         Paint()..color = Colors.white.withValues(alpha: 0.86),
       );
     }
     final flakePaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.8)
-      ..strokeWidth = 1.3
+      ..strokeWidth = 1.3 * scale
       ..strokeCap = StrokeCap.round;
     final flake = Offset(size.width * 0.78, size.height * 0.28);
     canvas.drawLine(
-      flake.translate(-4, 0),
-      flake.translate(4, 0),
+      flake.translate(-4 * scale, 0),
+      flake.translate(4 * scale, 0),
       flakePaint,
     );
     canvas.drawLine(
-      flake.translate(0, -4),
-      flake.translate(0, 4),
+      flake.translate(0, -4 * scale),
+      flake.translate(0, 4 * scale),
       flakePaint,
     );
   }
@@ -1965,6 +1979,7 @@ class _WinterBackgroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final scale = size.width / 576;
     final shurikenCenters = [
       Offset(size.width * 0.21, size.height * 0.34),
       Offset(size.width * 0.91, size.height * 0.50),
@@ -1994,7 +2009,7 @@ class _WinterBackgroundPainter extends CustomPainter {
       _drawSnowflake(
         canvas,
         snowflakes[index],
-        index.isEven ? 7 : 4.5,
+        (index.isEven ? 7 : 4.5) * scale,
         Colors.white.withValues(alpha: index.isEven ? 0.22 : 0.13),
       );
     }
@@ -2009,7 +2024,7 @@ class _WinterBackgroundPainter extends CustomPainter {
     for (final point in dots) {
       canvas.drawCircle(
         point,
-        1.5,
+        1.5 * scale,
         Paint()..color = Colors.white.withValues(alpha: 0.24),
       );
     }
@@ -2049,7 +2064,7 @@ class _WinterBackgroundPainter extends CustomPainter {
   ) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.45
+      ..strokeWidth = 1.45 * (radius / 7)
       ..strokeCap = StrokeCap.round;
     for (var index = 0; index < 3; index++) {
       final angle = math.pi * index / 3;
@@ -2075,33 +2090,34 @@ class _SnowBottomPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final top = size.height - 36;
+    final scale = size.width / 576;
+    final top = size.height - 36 * scale;
     final path = Path()
       ..moveTo(0, size.height)
-      ..lineTo(0, top + 8)
+      ..lineTo(0, top + 8 * scale)
       ..cubicTo(
         size.width * 0.12,
-        top - 8,
+        top - 8 * scale,
         size.width * 0.20,
-        top + 15,
+        top + 1 * scale5 * scale,
         size.width * 0.34,
-        top + 4,
+        top + 4 * scale,
       )
       ..cubicTo(
         size.width * 0.50,
-        top - 7,
+        top - 7 * scale,
         size.width * 0.65,
-        top + 13,
+        top + 1 * scale3 * scale,
         size.width * 0.77,
-        top + 1,
+        top + 1 * scale,
       )
       ..cubicTo(
         size.width * 0.88,
-        top - 7,
+        top - 7 * scale,
         size.width * 0.93,
-        top + 8,
+        top + 8 * scale,
         size.width,
-        top - 1,
+        top - 1 * scale,
       )
       ..lineTo(size.width, size.height)
       ..close();
@@ -2116,39 +2132,39 @@ class _SnowBottomPainter extends CustomPainter {
             Color(0xFFF3EFFF),
             Color(0xFFAFA1DD),
           ],
-        ).createShader(Rect.fromLTWH(0, top - 10, size.width, 46)),
+        ).createShader(Rect.fromLTWH(0, top - 1 * scale0, size.width, 46)),
     );
     final highlight = Path()
-      ..moveTo(0, top + 8)
+      ..moveTo(0, top + 8 * scale)
       ..cubicTo(
         size.width * 0.12,
-        top - 8,
+        top - 8 * scale,
         size.width * 0.20,
-        top + 15,
+        top + 1 * scale5 * scale,
         size.width * 0.34,
-        top + 4,
+        top + 4 * scale,
       )
       ..cubicTo(
         size.width * 0.50,
-        top - 7,
+        top - 7 * scale,
         size.width * 0.65,
-        top + 13,
+        top + 1 * scale3 * scale,
         size.width * 0.77,
-        top + 1,
+        top + 1 * scale,
       )
       ..cubicTo(
         size.width * 0.88,
-        top - 7,
+        top - 7 * scale,
         size.width * 0.93,
-        top + 8,
+        top + 8 * scale,
         size.width,
-        top - 1,
+        top - 1 * scale,
       );
     canvas.drawPath(
       highlight,
       Paint()
         ..color = Colors.white.withValues(alpha: 0.78)
-        ..strokeWidth = 2
+        ..strokeWidth = 2 * scale
         ..style = PaintingStyle.stroke,
     );
   }
