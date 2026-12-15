@@ -368,18 +368,22 @@ class SumiController extends ChangeNotifier {
   }
 
   Future<bool> setDns(SumiDns value) async {
-    if (_busy) return false;
+    if (_busy || transitioning) return false;
     if (_dns == value) return true;
 
+    _busy = true;
+    notifyListeners();
     try {
       await _storage.write(key: _dnsKey, value: value.name);
       _dns = value;
-      notifyListeners();
+      _lastError = null;
       return true;
     } catch (error) {
       _lastError = _friendlyError(error);
-      notifyListeners();
       return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
     }
   }
 
