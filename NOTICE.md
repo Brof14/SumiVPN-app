@@ -9,6 +9,13 @@ pinned to commit `c8538b7bd3eca2d8618fc5dae495215cc535a9e4`.
 Copyright (C) 2026 Amir Ziari. The upstream pubspec declares GPL-3.0-only.
 See [LICENSE](LICENSE).
 
+SumiVPN applies documented, build-time source changes to the pinned plugin
+checkout using `tool/patch_flutter_singbox_android.sh` (modified by SumiVPN
+on 2026-12-15). The patch updates the Android DNS bridge to the current
+sing-box `StringIterator` API and emits the VPN `STOPPING` state immediately
+when a disconnect is requested. The patch script is part of this repository;
+the upstream Git commit remains unchanged.
+
 ## sing-box
 
 The VPN engine is [sing-box](https://github.com/SagerNet/sing-box), built from
