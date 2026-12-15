@@ -2099,7 +2099,7 @@ class _SnowBottomPainter extends CustomPainter {
         size.width * 0.12,
         top - 8 * scale,
         size.width * 0.20,
-        top + 1 * scale5 * scale,
+        top + 15 * scale,
         size.width * 0.34,
         top + 4 * scale,
       )
@@ -2107,7 +2107,7 @@ class _SnowBottomPainter extends CustomPainter {
         size.width * 0.50,
         top - 7 * scale,
         size.width * 0.65,
-        top + 1 * scale3 * scale,
+        top + 13 * scale,
         size.width * 0.77,
         top + 1 * scale,
       )
@@ -2132,7 +2132,9 @@ class _SnowBottomPainter extends CustomPainter {
             Color(0xFFF3EFFF),
             Color(0xFFAFA1DD),
           ],
-        ).createShader(Rect.fromLTWH(0, top - 1 * scale0, size.width, 46)),
+        ).createShader(
+          Rect.fromLTWH(0, top - 10 * scale, size.width, 46 * scale),
+        ),
     );
     final highlight = Path()
       ..moveTo(0, top + 8 * scale)
@@ -2140,7 +2142,7 @@ class _SnowBottomPainter extends CustomPainter {
         size.width * 0.12,
         top - 8 * scale,
         size.width * 0.20,
-        top + 1 * scale5 * scale,
+        top + 15 * scale,
         size.width * 0.34,
         top + 4 * scale,
       )
@@ -2148,7 +2150,7 @@ class _SnowBottomPainter extends CustomPainter {
         size.width * 0.50,
         top - 7 * scale,
         size.width * 0.65,
-        top + 1 * scale3 * scale,
+        top + 13 * scale,
         size.width * 0.77,
         top + 1 * scale,
       )
@@ -2172,7 +2174,6 @@ class _SnowBottomPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SnowBottomPainter oldDelegate) => false;
 }
-
 String _formatServerAddress(SumiServer server) {
   final host = server.host.contains(':') ? '[${server.host}]' : server.host;
   return '$host:${server.port}';
