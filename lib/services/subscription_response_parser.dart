@@ -134,6 +134,9 @@ class SubscriptionResponseParser {
         normalizedHeaders.containsKey('announce') ||
         directives.containsKey('sub-info-text') ||
         directives.containsKey('announce');
+    final hasSubInfoText =
+        normalizedHeaders.containsKey('sub-info-text') ||
+        directives.containsKey('sub-info-text');
     final hasExpireNotificationDirective =
         normalizedHeaders.containsKey('sub-expire') ||
         directives.containsKey('sub-expire');
@@ -168,13 +171,9 @@ class SubscriptionResponseParser {
       updateIntervalHours: updateInterval.clamp(1, 168).toInt(),
       webPageUrl: _optionalUrl(value('profile-web-page-url')),
       supportUrl: _optionalUrl(value('support-url')),
-      announcement: _optionalText(
-        _decodeMetadataValue(
-          value('sub-info-text').isNotEmpty
-              ? value('sub-info-text')
-              : value('announce'),
-        ),
-        maxLength: value('sub-info-text').isNotEmpty ? 200 : 2048,
+      announcement: _parseAnnouncement(
+        hasSubInfoText ? value('sub-info-text') : value('announce'),
+        maxLength: hasSubInfoText ? 200 : 2048,
       ),
       announcementButtonText: _optionalText(
         value('sub-info-button-text'),
@@ -280,6 +279,15 @@ class SubscriptionResponseParser {
       caseSensitive: false,
     ).firstMatch(source);
     return regular?.group(1)?.trim();
+  }
+
+  static String? _parseAnnouncement(
+    String value, {
+    required int maxLength,
+  }) {
+    final decoded = _decodeMetadataValue(value);
+    if (decoded.isEmpty || decoded == '0') return null;
+    return _optionalText(decoded, maxLength: maxLength);
   }
 
   static String? _optionalUrl(String value) {
