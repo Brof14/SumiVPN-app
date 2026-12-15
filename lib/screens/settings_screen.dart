@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_version.dart';
-
 import '../models/sumi_server.dart';
 import '../services/sumi_controller.dart';
 import '../theme/sumi_colors.dart';
