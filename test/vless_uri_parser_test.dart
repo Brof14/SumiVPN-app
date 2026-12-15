@@ -133,6 +133,21 @@ void main() {
       );
     });
 
+    test('shows a useful parser error for a single invalid VLESS link', () {
+      expect(
+        () => VlessUriParser.parseMany(
+          'vless://not-a-uuid@vpn.example.com:443',
+        ),
+        throwsA(
+          isA<VlessParseException>().having(
+            (error) => error.message,
+            'message',
+            contains('ID пользователя'),
+          ),
+        ),
+      );
+    });
+
     test('rejects unsupported XHTTP rather than building a bad config', () {
       expect(
         () => VlessUriParser.parse(
