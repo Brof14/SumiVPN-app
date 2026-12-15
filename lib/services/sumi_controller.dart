@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -64,11 +65,16 @@ class SumiController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    if (_initializing && _subscriptions.isNotEmpty) return;
+
     _initializing = true;
     _initializationError = null;
     notifyListeners();
 
     try {
+      await Future.wait(_subscriptions.map((subscription) => subscription.cancel()));
+      _subscriptions.clear();
+
       final storedServers = await _storage.read(key: _serversKey);
       if (storedServers != null && storedServers.isNotEmpty) {
         final decoded = jsonDecode(storedServers) as List<dynamic>;
@@ -82,6 +88,11 @@ class SumiController extends ChangeNotifier {
       }
 
       _selectedServerId = await _storage.read(key: _selectedServerKey);
+      if (_selectedServerId == null ||
+          !_servers.any((server) => server.id == _selectedServerId)) {
+        _selectedServerId = _servers.isEmpty ? null : _servers.first.id;
+        await _storage.write(key: _selectedServerKey, value: _selectedServerId);
+      }
       _dns = SumiDnsDetails.fromName(await _storage.read(key: _dnsKey));
       _accountId = await _storage.read(key: _accountIdKey) ?? '';
 
@@ -130,28 +141,12 @@ class SumiController extends ChangeNotifier {
           );
         }
 
-        final response = await http
-            .get(
-              uri,
-              headers: const {'User-Agent': 'SumiVPN/1.0'},
-            )
-            .timeout(const Duration(seconds: 20));
-
-        if (response.statusCode < 200 || response.statusCode >= 300) {
-          throw VlessParseException(
-            'Сервер подписки вернул HTTP ${response.statusCode}.',
-          );
-        }
-        if (response.bodyBytes.length > 2 * 1024 * 1024) {
-          throw const VlessParseException('Файл подписки превышает 2 МБ.');
-        }
-        try {
-          content = utf8.decode(response.bodyBytes).trim();
-        } on FormatException {
+        if (uri.userInfo.isNotEmpty) {
           throw const VlessParseException(
-            'Сервер подписки вернул данные в неизвестной кодировке.',
+            'В ссылке подписки не должны быть указаны логин и пароль.',
           );
         }
+        content = await _downloadSubscription(uri);
       }
 
       final parsed = VlessUriParser.parseMany(content);
@@ -181,7 +176,98 @@ class SumiController extends ChangeNotifier {
     }
   }
 
+  Future<String> _downloadSubscription(Uri initialUri) async {
+    const maxBytes = 2 * 1024 * 1024;
+    final client = http.Client();
+    var uri = initialUri;
+
+    try {
+      for (var redirectCount = 0; redirectCount <= 3; redirectCount++) {
+        final request = http.Request('GET', uri)
+          ..followRedirects = false
+          ..headers['User-Agent'] = 'SumiVPN/1.0';
+
+        final response = await client
+            .send(request)
+            .timeout(const Duration(seconds: 20));
+
+        if (response.isRedirect) {
+          final location = response.headers['location'];
+          await response.stream.listen((_) {}).cancel();
+
+          if (location == null || redirectCount == 3) {
+            throw const VlessParseException(
+              'Не удалось открыть ссылку подписки: слишком много перенаправлений.',
+            );
+          }
+
+          final nextUri = uri.resolve(location);
+          if (nextUri.scheme != 'https' ||
+              nextUri.host.isEmpty ||
+              nextUri.userInfo.isNotEmpty) {
+            throw const VlessParseException(
+              'Ссылка подписки должна оставаться защищённой HTTPS-ссылкой.',
+            );
+          }
+          uri = nextUri;
+          continue;
+        }
+
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          await response.stream.listen((_) {}).cancel();
+          throw VlessParseException(
+            'Сервер подписки вернул HTTP ${response.statusCode}.',
+          );
+        }
+
+        final contentLength = response.contentLength;
+        if (contentLength != null && contentLength > maxBytes) {
+          await response.stream.listen((_) {}).cancel();
+          throw const VlessParseException(
+            'Файл подписки превышает 2 МБ.',
+          );
+        }
+
+        final bytes = BytesBuilder(copy: false);
+        var receivedBytes = 0;
+        try {
+          await for (final chunk in response.stream.timeout(
+            const Duration(seconds: 20),
+          )) {
+            receivedBytes += chunk.length;
+            if (receivedBytes > maxBytes) {
+              throw const VlessParseException(
+                'Файл подписки превышает 2 МБ.',
+              );
+            }
+            bytes.add(chunk);
+          }
+          return utf8.decode(bytes.takeBytes()).trim();
+        } on FormatException {
+          throw const VlessParseException(
+            'Сервер подписки вернул данные в неизвестной кодировке.',
+          );
+        } on TimeoutException {
+          throw const VlessParseException(
+            'Сервер подписки не ответил вовремя. Попробуйте ещё раз.',
+          );
+        }
+      }
+
+      throw const VlessParseException(
+        'Не удалось открыть ссылку подписки.',
+      );
+    } on TimeoutException {
+      throw const VlessParseException(
+        'Превышено время ожидания ответа сервера подписки.',
+      );
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> selectServer(String id) async {
+    if (_busy || transitioning) return;
     if (!_servers.any((server) => server.id == id)) return;
     if (_selectedServerId == id) return;
 
@@ -200,6 +286,8 @@ class SumiController extends ChangeNotifier {
   }
 
   Future<void> removeServer(String id) async {
+    if (_busy || transitioning) return;
+    if (!_servers.any((server) => server.id == id)) return;
     if (connected && _selectedServerId == id) {
       await _client.disconnect();
     }
