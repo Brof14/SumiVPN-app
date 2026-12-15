@@ -669,7 +669,7 @@ class _ServerSelector extends StatelessWidget {
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : '${server.host}:${server.port} · ${count == 1 ? '1 сервер' : 'серверов: $count'}',
+                          : '${server?.host ?? ''}:${server?.port ?? ''} · ${count == 1 ? '1 сервер' : 'серверов: $count'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
