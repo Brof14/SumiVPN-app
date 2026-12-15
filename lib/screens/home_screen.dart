@@ -1034,9 +1034,9 @@ class _BestServerItem extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              width: (selected ? 96 : 52) * scale,
-              height: (selected ? 96 : 52) * scale,
-              padding: EdgeInsets.all((selected ? 3 : 1) * scale),
+              width: (selected ? 80 : 50) * scale,
+              height: (selected ? 80 : 50) * scale,
+              padding: EdgeInsets.all((selected ? 2 : 1) * scale),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: selected
@@ -1056,7 +1056,7 @@ class _BestServerItem extends StatelessWidget {
               ),
               child: _CountryFlag(
                 country: country,
-                size: (selected ? 90 : 48) * scale,
+                size: (selected ? 74 : 46) * scale,
               ),
             ),
             SizedBox(height: 11 * scale),
