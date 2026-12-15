@@ -11,6 +11,9 @@ import '../theme/sumi_colors.dart';
 import '../widgets/sumi_logo.dart';
 import 'settings_screen.dart';
 
+const MethodChannel _subscriptionLinkChannel =
+    MethodChannel('dev.sumi.vpn/subscription-links');
+
 class SumiHomeScreen extends StatefulWidget {
   const SumiHomeScreen({super.key, required this.controller});
 
@@ -1229,7 +1232,7 @@ class _SubscriptionCard extends StatelessWidget {
                   if (subscription.visibleAnnouncementButtonText != null &&
                       subscription.visibleAnnouncementButtonUrl != null) ...[
                     const SizedBox(height: 7),
-                    _CopyLinkChip(
+                    _OpenLinkChip(
                       label: subscription.visibleAnnouncementButtonText!,
                       url: subscription.visibleAnnouncementButtonUrl ?? '',
                     ),
@@ -1245,12 +1248,12 @@ class _SubscriptionCard extends StatelessWidget {
               spacing: 8,
               children: [
                 if (subscription.webPageUrl != null)
-                  _CopyLinkChip(
+                  _OpenLinkChip(
                     label: 'Сайт',
                     url: subscription.webPageUrl!,
                   ),
                 if (subscription.supportUrl != null)
-                  _CopyLinkChip(
+                  _OpenLinkChip(
                     label: 'Поддержка',
                     url: subscription.supportUrl!,
                   ),
@@ -1263,8 +1266,8 @@ class _SubscriptionCard extends StatelessWidget {
   }
 }
 
-class _CopyLinkChip extends StatelessWidget {
-  const _CopyLinkChip({required this.label, required this.url});
+class _OpenLinkChip extends StatelessWidget {
+  const _OpenLinkChip({required this.label, required this.url});
 
   final String label;
   final String url;
@@ -1275,11 +1278,18 @@ class _CopyLinkChip extends StatelessWidget {
       avatar: const Icon(Icons.link_rounded, size: 15),
       label: Text(label),
       onPressed: () async {
-        await Clipboard.setData(ClipboardData(text: url));
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ссылка «$label» скопирована')),
-        );
+        try {
+          await _subscriptionLinkChannel.invokeMethod<void>(
+            'open',
+            {'url': url},
+          );
+        } catch (_) {
+          await Clipboard.setData(ClipboardData(text: url));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Ссылка «$label» скопирована')),
+          );
+        }
       },
       backgroundColor: SumiColors.surface,
       side: BorderSide.none,
