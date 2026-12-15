@@ -134,7 +134,14 @@ class VlessUriParser {
       );
     }
 
-    final port = uri.hasPort ? uri.port : 0;
+    final int port;
+    try {
+      port = uri.hasPort ? uri.port : 0;
+    } on FormatException {
+      throw const VlessParseException(
+        'В VLESS-ссылке указан некорректный порт.',
+      );
+    }
     if (port < 1 || port > 65535) {
       throw const VlessParseException(
         'В VLESS-ссылке указан некорректный порт.',
@@ -148,8 +155,17 @@ class VlessUriParser {
       );
     }
 
+    final Map<String, String> queryParameters;
+    try {
+      queryParameters = uri.queryParameters;
+    } on FormatException {
+      throw const VlessParseException(
+        'В VLESS-ссылке есть некорректные параметры.',
+      );
+    }
+
     final parameters = Map<String, String>.fromEntries(
-      uri.queryParameters.entries.map((entry) {
+      queryParameters.entries.map((entry) {
         final key = entry.key.toLowerCase();
         final value = const {'security', 'type', 'flow'}.contains(key)
             ? entry.value.toLowerCase()
