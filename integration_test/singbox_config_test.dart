@@ -26,14 +26,13 @@ void main() {
           'REQUIRE_STABLE_SINGBOX_CORE',
           defaultValue: false,
         );
-        final versionLower = coreVersion.toLowerCase();
-        if (requireStableCore &&
-            (versionLower.contains('alpha') ||
-                versionLower.contains('beta') ||
-                versionLower.contains('rc') ||
-                versionLower.contains('dev'))) {
+        final versionParts = coreVersion.trim().split('.');
+        final isStableSemanticVersion = versionParts.length == 3 &&
+            versionParts.every((part) => int.tryParse(part) != null);
+        if (requireStableCore && !isStableSemanticVersion) {
           throw StateError(
-            'Release requires a stable sing-box core; found $coreVersion.',
+            'Release requires a stable sing-box semantic version; '
+            'found "$coreVersion".',
           );
         }
 
