@@ -70,20 +70,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 30),
-              const _SectionTitle('Аккаунт'),
+              const _SectionTitle('Профиль'),
               TextFormField(
                 key: ValueKey(controller.accountId),
                 initialValue: controller.accountId,
                 readOnly: true,
                 maxLength: 128,
                 decoration: InputDecoration(
-                  labelText: 'ID аккаунта',
+                  labelText: 'UUID профиля',
                   hintText: 'Появится после добавления ключа',
                   counterText: '',
                   suffixIcon: controller.accountId.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Скопировать ID',
+                          tooltip: 'Скопировать UUID',
                           icon: const Icon(Icons.copy_rounded),
                           onPressed: () async {
                             await Clipboard.setData(
@@ -91,7 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             );
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('ID скопирован.')),
+                              const SnackBar(content: Text('UUID скопирован.')),
                             );
                           },
                         ),
@@ -99,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'ID берётся из UUID выбранного VLESS-ключа. Он хранится на устройстве и не используется для входа или проверки подписки у провайдера.',
+                'UUID берётся из выбранного VLESS-ключа. Это идентификатор профиля, а не аккаунт SumiVPN.',
                 style: TextStyle(
                   color: SumiColors.textSecondary,
                   fontSize: 12,
@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Sumi VPN',
+                      'SumiVPN · 0.0.1',
                       style: TextStyle(
                         color: SumiColors.textPrimary,
                         fontSize: 16,
@@ -138,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Работа VPN зависит от корректности ключа, сервера и сети.',
+                      'Ключи хранятся на устройстве. Подключение работает через sing-box.',
                       style: TextStyle(
                         color: SumiColors.textSecondary,
                         fontSize: 12,
