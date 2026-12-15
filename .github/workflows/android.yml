@@ -58,17 +58,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Analyze
-        run: flutter analyze --no-pub
+      - name: Analyze app
+        run: flutter analyze --no-pub lib
+
+      - name: Analyze unit tests
+        run: flutter analyze --no-pub test
 
       - name: Unit tests
         run: flutter test --no-pub
 
       - name: Build debug APK
         run: flutter build apk --debug --no-pub --split-per-abi --target-platform android-arm64
-
-      - name: Resolve production dependencies
-        run: flutter pub get
 
       - name: Build unsigned release APKs (preflight)
         run: |
@@ -82,6 +82,10 @@ jobs:
       - name: Resolve integration-test packages
         working-directory: integration_test
         run: flutter pub get
+
+      - name: Analyze integration tests
+        working-directory: integration_test
+        run: flutter analyze --no-pub
 
       - name: Upload integration-test lockfile
         uses: actions/upload-artifact@v7
