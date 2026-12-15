@@ -703,7 +703,7 @@ class SumiController extends ChangeNotifier {
         );
       }
 
-      final config = SingboxConfigBuilder.build(server: server, dns: _dns);
+      final config = SingBoxConfigBuilder.build(server: server, dns: _dns);
       await _client.checkConfig(config);
 
       final permissionGranted = await _client.requestVPNPermission();
