@@ -58,16 +58,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: controller.busy || controller.transitioning
                         ? null
                         : (value) async {
-                      if (value == null) return;
-                      final saved = await controller.setDns(value);
-                      if (!saved && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Не удалось сохранить DNS. Попробуйте ещё раз.'),
-                          ),
-                        );
-                      }
-                    },
+                            if (value == null) return;
+                            final saved = await controller.setDns(value);
+                            if (!saved && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Не удалось сохранить DNS. Попробуйте ещё раз.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                   ),
                 ),
               ),
