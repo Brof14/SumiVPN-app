@@ -1207,7 +1207,8 @@ class _SubscriptionCard extends StatelessWidget {
                       height: 1.4,
                     ),
                   ),
-                  if (subscription.visibleAnnouncementButtonText != null) ...[
+                  if (subscription.visibleAnnouncementButtonText != null &&
+                      subscription.visibleAnnouncementButtonUrl != null) ...[
                     const SizedBox(height: 7),
                     _CopyLinkChip(
                       label: subscription.visibleAnnouncementButtonText!,
