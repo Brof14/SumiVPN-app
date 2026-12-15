@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/sumi_server.dart';
+import '../models/sumi_subscription.dart';
 import '../services/sumi_controller.dart';
 import '../theme/sumi_colors.dart';
 import '../widgets/sumi_logo.dart';
@@ -16,8 +20,28 @@ class SumiHomeScreen extends StatefulWidget {
   State<SumiHomeScreen> createState() => _SumiHomeScreenState();
 }
 
-class _SumiHomeScreenState extends State<SumiHomeScreen> {
+class _SumiHomeScreenState extends State<SumiHomeScreen>
+    with WidgetsBindingObserver {
   SumiController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(controller.refreshDueSubscriptions());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,98 +67,113 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
         final server = controller.selectedServer;
         return Scaffold(
           backgroundColor: SumiColors.background,
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
-                  child: Column(
-                    children: [
-                      _Header(
-                        onSettings: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  SettingsScreen(controller: controller),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 28),
-                      _ServerSelector(
-                        server: server,
-                        count: controller.servers.length,
-                        onTap: _openServerPicker,
-                      ),
-                      const SizedBox(height: 36),
-                      _PowerButton(
-                        connected: controller.connected,
-                        busy: controller.busy || controller.transitioning,
-                        onTap: controller.toggleConnection,
-                      ),
-                      const SizedBox(height: 22),
-                      _ConnectionStatus(controller: controller),
-                      const SizedBox(height: 8),
-                      if (controller.connected) ...[
-                        Text(
-                          _formatDuration(controller.connectionDuration),
-                          style: const TextStyle(
-                            color: SumiColors.textPrimary,
-                            fontSize: 40,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -1.2,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Время подключения',
-                          style: TextStyle(
-                            color: SumiColors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        _TrafficSummary(
-                          uploadBps: controller.trafficStats.uplinkBps,
-                          downloadBps: controller.trafficStats.downlinkBps,
-                        ),
-                      ] else ...[
-                        Text(
-                          controller.connecting
-                              ? 'Устанавливаем защищённое соединение'
-                              : controller.disconnecting
-                                  ? 'Завершаем соединение'
-                                  : server == null
-                                      ? 'Добавьте ключ, чтобы начать'
-                                      : 'Нажмите кнопку, чтобы включить VPN',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: SumiColors.textSecondary,
-                            fontSize: 13,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                      if (controller.lastError != null) ...[
-                        const SizedBox(height: 22),
-                        _ErrorBanner(
-                          message: controller.lastError!,
-                          onDismiss: controller.clearError,
-                        ),
-                      ],
-                      const SizedBox(height: 28),
-                      _ImportButton(
-                        enabled: !controller.busy && !controller.transitioning,
-                        onPressed: _openImportSheet,
-                      ),
-                    ],
-                  ),
+          body: Stack(
+            children: [
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _WinterBackgroundPainter()),
                 ),
               ),
-            ),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _SnowBottomPainter()),
+                ),
+              ),
+              SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxHeight < 840;
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            22,
+                            compact ? 7 : 12,
+                            22,
+                            52,
+                          ),
+                          child: Column(
+                            children: [
+                              _Header(
+                                onNotifications: _openNotifications,
+                                onSettings: _openSettings,
+                              ),
+                              SizedBox(height: compact ? 22 : 30),
+                              _ServerSelector(
+                                server: server,
+                                onTap: _openServerPicker,
+                              ),
+                              SizedBox(height: compact ? 60 : 88),
+                              _PowerButton(
+                                connected: controller.connected,
+                                busy: controller.busy || controller.transitioning,
+                                enabled: server != null,
+                                onTap: server == null
+                                    ? _openServerPicker
+                                    : controller.toggleConnection,
+                              ),
+                              SizedBox(height: compact ? 22 : 28),
+                              _ConnectionStatus(controller: controller),
+                              const SizedBox(height: 7),
+                              if (controller.connected)
+                                Text(
+                                  _formatDuration(
+                                    controller.connectionDuration,
+                                  ),
+                                  style: const TextStyle(
+                                    color: SumiColors.textPrimary,
+                                    fontSize: 56,
+                                    height: 1.0,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -1.8,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                )
+                              else
+                                SizedBox(
+                                  height: 56,
+                                  child: Center(
+                                    child: Text(
+                                      controller.connecting
+                                          ? 'Устанавливаем соединение'
+                                          : controller.disconnecting
+                                              ? 'Завершаем соединение'
+                                              : server == null
+                                                  ? 'Добавьте подписку'
+                                                  : 'Нажмите, чтобы подключиться',
+                                      style: const TextStyle(
+                                        color: SumiColors.textSecondary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (controller.lastError != null) ...[
+                                const SizedBox(height: 14),
+                                _ErrorBanner(
+                                  message: controller.lastError!,
+                                  onDismiss: controller.clearError,
+                                ),
+                              ],
+                              SizedBox(height: compact ? 48 : 70),
+                              _BestServers(
+                                servers: controller.servers,
+                                selectedServerId: server?.id,
+                                onSelect: controller.selectServer,
+                                onEmptyTap: _openImportSheet,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -149,6 +188,93 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
       return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     }
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(controller: controller),
+      ),
+    );
+  }
+
+  Future<void> _openNotifications() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: SumiColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) {
+        final announcements = controller.subscriptions
+            .where((item) => item.announcement?.isNotEmpty == true)
+            .toList();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _SheetHandle(),
+              const SizedBox(height: 22),
+              const Text(
+                'Уведомления',
+                style: TextStyle(
+                  color: SumiColors.textPrimary,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (announcements.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 22),
+                  child: Center(
+                    child: Text(
+                      'Уведомлений пока нет',
+                      style: TextStyle(color: SumiColors.textSecondary),
+                    ),
+                  ),
+                )
+              else
+                ...announcements.map(
+                  (item) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: SumiColors.surfaceRaised,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            color: SumiColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.announcement!,
+                          style: const TextStyle(
+                            color: SumiColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openImportSheet() async {
@@ -175,19 +301,10 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: SumiColors.divider,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
+              const _SheetHandle(),
               const SizedBox(height: 22),
               const Text(
-                'Добавить ключ',
+                'Добавить подписку',
                 style: TextStyle(
                   color: SumiColors.textPrimary,
                   fontSize: 21,
@@ -196,7 +313,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Вставьте VLESS-ссылку или HTTPS-ссылку подписки.',
+                'Вставьте HTTPS-ссылку от VPN-провайдера. Sumi загрузит серверы и данные тарифа автоматически.',
                 style: TextStyle(
                   color: SumiColors.textSecondary,
                   height: 1.45,
@@ -206,17 +323,17 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
               const SizedBox(height: 16),
               TextField(
                 controller: input,
-                minLines: 3,
-                maxLines: 7,
+                minLines: 2,
+                maxLines: 5,
                 autocorrect: false,
                 enableSuggestions: false,
-                keyboardType: TextInputType.multiline,
+                keyboardType: TextInputType.url,
                 style: const TextStyle(
                   color: SumiColors.textPrimary,
                   fontSize: 13,
                 ),
                 decoration: const InputDecoration(
-                  hintText: 'vless://… или UUID@server:port…',
+                  hintText: 'https://provider.example/subscription/…',
                   alignLabelWithHint: true,
                 ),
               ),
@@ -226,37 +343,39 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                   TextButton.icon(
                     onPressed: () async {
                       final data = await Clipboard.getData('text/plain');
-                      if (data?.text != null) input.text = data!.text!;
+                      if (data?.text != null) input.text = data!.text!.trim();
                     },
                     icon: const Icon(Icons.content_paste_rounded, size: 18),
                     label: const Text('Вставить'),
                   ),
                   const Spacer(),
                   FilledButton(
-                    onPressed: () async {
-                      final value = input.text;
-                      if (value.trim().isEmpty) return;
-                      Navigator.of(sheetContext).pop();
-                      try {
-                        final count = await controller.importText(value);
-                        if (!mounted) return;
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              count == 0
-                                  ? 'Эти серверы уже добавлены.'
-                                  : 'Добавлено серверов: $count',
-                            ),
-                          ),
-                        );
-                      } catch (_) {
-                        // The home screen displays the controller's error banner.
-                      }
-                    },
+                    onPressed: controller.busy
+                        ? null
+                        : () async {
+                            final value = input.text.trim();
+                            if (value.isEmpty) return;
+                            Navigator.of(sheetContext).pop();
+                            try {
+                              final count = await controller.importText(value);
+                              if (!mounted) return;
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    count == 0
+                                        ? 'Подписка уже добавлена.'
+                                        : 'Серверов в подписке: $count',
+                                  ),
+                                ),
+                              );
+                            } catch (_) {
+                              // The main screen shows the actionable error.
+                            }
+                          },
                     style: FilledButton.styleFrom(
                       backgroundColor: SumiColors.primary,
-                      foregroundColor: const Color(0xFF031522),
-                      minimumSize: const Size(104, 46),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(112, 46),
                     ),
                     child: const Text(
                       'Добавить',
@@ -274,12 +393,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
   }
 
   Future<void> _openServerPicker() async {
-    if (controller.servers.isEmpty) {
-      await _openImportSheet();
-      return;
-    }
-
-    final messenger = ScaffoldMessenger.of(context);
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -289,283 +402,182 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final servers = controller.servers;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                18,
-                18,
-                18,
-                MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: SumiColors.divider,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Серверы',
-                      style: TextStyle(
-                        color: SumiColors.textPrimary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+        return AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            return SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * 0.88,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    const _SheetHandle(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Серверы и подписки',
+                              style: TextStyle(
+                                color: SumiColors.textPrimary,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Добавить подписку',
+                            onPressed: controller.busy
+                                ? null
+                                : () {
+                                    Navigator.of(sheetContext).pop();
+                                    _openImportSheet();
+                                  },
+                            icon: const Icon(
+                              Icons.add_link_rounded,
+                              color: SumiColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      servers.isEmpty
-                          ? 'Сохранённых серверов пока нет.'
-                          : 'Выберите сервер для подключения.',
-                      style: const TextStyle(
-                        color: SumiColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (servers.isNotEmpty)
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: servers.length,
-                        separatorBuilder: (_, __) => const Divider(
-                          color: SumiColors.divider,
-                          height: 1,
-                        ),
-                        itemBuilder: (context, index) {
-                          final server = servers[index];
-                          final selected =
-                              server.id == controller.selectedServer?.id;
-
-                          return ListTile(
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 2),
-                            leading: Container(
-                              width: 40,
-                              height: 40,
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                        children: [
+                          if (controller.subscriptions.isNotEmpty) ...[
+                            const _SectionLabel('ПОДПИСКИ'),
+                            const SizedBox(height: 9),
+                            for (final subscription
+                                in controller.subscriptions) ...[
+                              _SubscriptionCard(
+                                subscription: subscription,
+                                enabled: !controller.busy,
+                                onRefresh: () async {
+                                  await controller.refreshSubscription(
+                                    subscription.id,
+                                  );
+                                },
+                                onRemove: () => _confirmRemoveSubscription(
+                                  sheetContext,
+                                  subscription,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            const SizedBox(height: 12),
+                          ],
+                          const _SectionLabel('СЕРВЕРЫ'),
+                          const SizedBox(height: 9),
+                          if (controller.servers.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 color: SumiColors.surfaceRaised,
-                                borderRadius: BorderRadius.circular(13),
+                                borderRadius: BorderRadius.circular(16),
                               ),
-                              child: Icon(
-                                Icons.public_rounded,
-                                color: selected
-                                    ? SumiColors.accent
-                                    : SumiColors.primary,
-                                size: 20,
+                              child: const Text(
+                                'Сохранённых серверов нет. Добавьте ссылку подписки от провайдера.',
+                                style: TextStyle(
+                                  color: SumiColors.textSecondary,
+                                  height: 1.4,
+                                ),
                               ),
-                            ),
-                            title: Text(
-                              server.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: SumiColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              _formatServerAddress(server),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: SumiColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  selected
-                                      ? Icons.check_circle_rounded
-                                      : Icons.circle_outlined,
+                            )
+                          else
+                            ...controller.servers.map((server) {
+                              final selected =
+                                  server.id == controller.selectedServer?.id;
+                              final subscription =
+                                  controller.subscriptionForServer(server);
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 7),
+                                decoration: BoxDecoration(
                                   color: selected
-                                      ? SumiColors.accent
-                                      : SumiColors.textSecondary,
-                                  size: 19,
-                                ),
-                                PopupMenuButton<String>(
-                                  enabled: !controller.busy && !controller.transitioning,
-                                  tooltip: 'Действия с сервером',
-                                  icon: const Icon(
-                                    Icons.more_horiz_rounded,
-                                    color: SumiColors.textSecondary,
+                                      ? SumiColors.surfaceSelected
+                                      : SumiColors.surfaceRaised,
+                                  borderRadius: BorderRadius.circular(15),
+                                  border: Border.all(
+                                    color: selected
+                                        ? SumiColors.primary.withValues(alpha: 0.55)
+                                        : Colors.transparent,
                                   ),
-                                  color: SumiColors.surfaceRaised,
-                                  onSelected: (action) async {
-                                    if (action != 'remove') return;
-                                    final confirmed = await showDialog<bool>(
-                                          context: context,
-                                          builder: (dialogContext) =>
-                                              AlertDialog(
-                                            backgroundColor:
-                                                SumiColors.surfaceRaised,
-                                            title: const Text('Удалить сервер?'),
-                                            content: Text(
-                                              selected
-                                                  ? 'Текущий сервер будет удалён, VPN-подключение остановится.'
-                                                  : 'Сервер «${server.name}» будет удалён с устройства.',
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(
-                                                  dialogContext,
-                                                  false,
-                                                ),
-                                                child: const Text('Отмена'),
-                                              ),
-                                              FilledButton(
-                                                onPressed: () => Navigator.pop(
-                                                  dialogContext,
-                                                  true,
-                                                ),
-                                                style: FilledButton.styleFrom(
-                                                  backgroundColor:
-                                                      SumiColors.error,
-                                                  foregroundColor: Colors.white,
-                                                ),
-                                                child: const Text('Удалить'),
-                                              ),
-                                            ],
-                                          ),
-                                        ) ??
-                                        false;
-                                    if (!confirmed) return;
-
-                                    final removed = await controller
-                                        .removeServer(server.id);
-                                    if (!sheetContext.mounted) return;
-                                    setSheetState(() {});
-                                    if (removed && mounted) {
-                                      messenger.showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Сервер удалён.'),
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem<String>(
-                                      value: 'remove',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.delete_outline_rounded,
-                                            color: SumiColors.error,
-                                            size: 18,
-                                          ),
-                                          SizedBox(width: 10),
-                                          Text('Удалить'),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
                                 ),
-                              ],
+                                child: ListTile(
+                                  onTap: controller.busy
+                                      ? null
+                                      : () async {
+                                          final changed =
+                                              await controller.selectServer(
+                                            server.id,
+                                          );
+                                          if (changed && sheetContext.mounted) {
+                                            Navigator.of(sheetContext).pop();
+                                          }
+                                        },
+                                  leading: _CountryFlag(
+                                    country: _countryForServer(server),
+                                    size: 42,
+                                  ),
+                                  title: Text(
+                                    server.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: SumiColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    subscription?.title ??
+                                        _formatServerAddress(server),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: SumiColors.textSecondary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  trailing: Icon(
+                                    selected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.circle_outlined,
+                                    color: selected
+                                        ? SumiColors.primary
+                                        : SumiColors.textSecondary,
+                                  ),
+                                ),
+                              );
+                            }),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              onPressed: controller.busy
+                                  ? null
+                                  : () {
+                                      Navigator.of(sheetContext).pop();
+                                      _openImportSheet();
+                                    },
+                              icon: const Icon(Icons.add_rounded, size: 19),
+                              label: const Text('Добавить подписку'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: SumiColors.primary,
+                                side: const BorderSide(
+                                  color: SumiColors.divider,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                              ),
                             ),
-                            onTap: controller.busy || controller.transitioning
-                                ? null
-                                : () async {
-                                    if (selected) {
-                                      Navigator.of(sheetContext).pop();
-                                      return;
-                                    }
-
-                                    if (controller.connected) {
-                                      final confirmed =
-                                          await showDialog<bool>(
-                                                context: context,
-                                                builder: (dialogContext) =>
-                                                    AlertDialog(
-                                                  backgroundColor:
-                                                      SumiColors.surfaceRaised,
-                                                  title: const Text(
-                                                    'Сменить сервер?',
-                                                  ),
-                                                  content: const Text(
-                                                    'Текущее VPN-подключение будет остановлено.',
-                                                  ),
-                                                  actions: [
-                                                    TextButton(
-                                                      onPressed: () =>
-                                                          Navigator.pop(
-                                                        dialogContext,
-                                                        false,
-                                                      ),
-                                                      child:
-                                                          const Text('Отмена'),
-                                                    ),
-                                                    FilledButton(
-                                                      onPressed: () =>
-                                                          Navigator.pop(
-                                                        dialogContext,
-                                                        true,
-                                                      ),
-                                                      child: const Text(
-                                                        'Продолжить',
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ) ??
-                                              false;
-                                      if (!confirmed) return;
-                                    }
-
-                                    final changed = await controller
-                                        .selectServer(server.id);
-                                    if (!sheetContext.mounted) return;
-                                    if (changed) {
-                                      Navigator.of(sheetContext).pop();
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Выбран сервер: ${server.name}',
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
-                          );
-                        },
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 12),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: controller.busy || controller.transitioning
-                          ? null
-                          : () {
-                              Navigator.of(sheetContext).pop();
-                              _openImportSheet();
-                            },
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Добавить сервер'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: SumiColors.primary,
-                        side: const BorderSide(color: SumiColors.divider),
-                        minimumSize: const Size.fromHeight(48),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -573,31 +585,85 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
       },
     );
   }
+
+  Future<void> _confirmRemoveSubscription(
+    BuildContext sheetContext,
+    SumiSubscription subscription,
+  ) async {
+    final confirmed = await showDialog<bool>(
+          context: sheetContext,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: SumiColors.surfaceRaised,
+            title: const Text(
+              'Удалить подписку?',
+              style: TextStyle(color: SumiColors.textPrimary),
+            ),
+            content: Text(
+              'Ссылка «${subscription.title}» и её серверы будут удалены с этого устройства.',
+              style: const TextStyle(color: SumiColors.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: SumiColors.error,
+                ),
+                child: const Text('Удалить'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+    await controller.removeSubscription(subscription.id);
+  }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onSettings});
+  const _Header({
+    required this.onNotifications,
+    required this.onSettings,
+  });
 
+  final VoidCallback onNotifications;
   final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 54,
+      height: 56,
       child: Stack(
         alignment: Alignment.center,
         children: [
           const Center(child: SumiLogo()),
           Align(
             alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Настройки',
-              onPressed: onSettings,
-              icon: const Icon(
-                Icons.settings_outlined,
-                color: SumiColors.textPrimary,
-                size: 23,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Уведомления',
+                  onPressed: onNotifications,
+                  icon: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: SumiColors.textPrimary,
+                    size: 24,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Настройки',
+                  onPressed: onSettings,
+                  icon: const Icon(
+                    Icons.settings_rounded,
+                    color: SumiColors.textPrimary,
+                    size: 24,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -606,107 +672,98 @@ class _Header extends StatelessWidget {
   }
 }
 
-String _formatServerAddress(SumiServer server) {
-  final host = server.host.contains(':') ? '[${server.host}]' : server.host;
-  return '$host:${server.port}';
-}
-
-String _serverCountLabel(int count) {
-  final lastTwo = count % 100;
-  final lastDigit = count % 10;
-  final noun = lastTwo >= 11 && lastTwo <= 14
-      ? 'серверов'
-      : lastDigit == 1
-          ? 'сервер'
-          : lastDigit >= 2 && lastDigit <= 4
-              ? 'сервера'
-              : 'серверов';
-  return '$count $noun';
-}
-
 class _ServerSelector extends StatelessWidget {
   const _ServerSelector({
     required this.server,
-    required this.count,
     required this.onTap,
   });
 
   final SumiServer? server;
-  final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final country = server == null ? null : _countryForServer(server!);
     return Material(
       color: SumiColors.surface,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(23),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 82),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: SumiColors.divider),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: SumiColors.surfaceRaised,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  server == null
-                      ? Icons.add_link_rounded
-                      : Icons.public_rounded,
-                  color: SumiColors.primary,
-                  size: 22,
-                ),
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(
+          children: [
+            Container(
+              height: 82,
+              padding: const EdgeInsets.fromLTRB(18, 13, 18, 12),
+              decoration: BoxDecoration(
+                color: SumiColors.surface,
+                borderRadius: BorderRadius.circular(23),
+                border: Border.all(color: SumiColors.divider),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    blurRadius: 22,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      server?.name ?? 'Выбрать сервер',
+              child: Row(
+                children: [
+                  if (country != null)
+                    _CountryFlag(country: country, size: 48)
+                  else
+                    const _AddSubscriptionMark(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      country?.name ?? 'Добавить подписку',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
                         color: SumiColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      server == null
-                          ? 'Добавьте VLESS-ключ'
-                          : '${_formatServerAddress(server!)} · ${_serverCountLabel(count)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: SumiColors.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: SumiColors.textPrimary,
+                    size: 26,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: SumiColors.textSecondary,
-                size: 23,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _IceCardPainter()),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _AddSubscriptionMark extends StatelessWidget {
+  const _AddSubscriptionMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [SumiColors.primary, SumiColors.primaryDeep],
+        ),
+      ),
+      child: const Icon(
+        Icons.add_link_rounded,
+        color: Colors.white,
+        size: 23,
       ),
     );
   }
@@ -716,77 +773,84 @@ class _PowerButton extends StatelessWidget {
   const _PowerButton({
     required this.connected,
     required this.busy,
+    required this.enabled,
     required this.onTap,
   });
 
   final bool connected;
   final bool busy;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedScale(
-      scale: connected ? 1 : 0.985,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      child: Container(
-        width: 204,
-        height: 204,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: connected
-                ? SumiColors.accent.withValues(alpha: 0.72)
-                : SumiColors.primary.withValues(alpha: 0.62),
-            width: 1.5,
+    final glow = connected ? SumiColors.primaryGlow : SumiColors.primary;
+    return Semantics(
+      button: true,
+      label: connected ? 'Отключить VPN' : 'Подключить VPN',
+      child: GestureDetector(
+        onTap: busy ? null : onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          width: 184,
+          height: 184,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: SumiColors.ice,
+            boxShadow: [
+              BoxShadow(
+                color: glow.withValues(alpha: connected ? 0.48 : 0.32),
+                blurRadius: connected ? 52 : 38,
+                spreadRadius: connected ? 7 : 3,
+              ),
+              BoxShadow(
+                color: Colors.white.withValues(alpha: 0.18),
+                blurRadius: 12,
+                spreadRadius: -3,
+              ),
+            ],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: (connected ? SumiColors.accent : SumiColors.primary)
-                  .withValues(alpha: connected ? 0.24 : 0.14),
-              blurRadius: connected ? 48 : 36,
-              spreadRadius: connected ? 5 : 1,
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: busy ? null : onTap,
-            customBorder: const CircleBorder(),
-            child: Ink(
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF08C8F2),
-                    Color(0xFF087FCB),
-                    Color(0xFF27DDA8),
-                  ],
-                  stops: [0, 0.54, 1],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: Alignment(-0.2, -0.42),
+                    radius: 1.1,
+                    colors: [
+                      Color(0xFF912CFF),
+                      Color(0xFF7220E8),
+                      Color(0xFF4C0DBB),
+                    ],
+                    stops: [0, 0.55, 1],
+                  ),
+                ),
+                child: Center(
+                  child: busy
+                      ? const SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.8,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          Icons.power_settings_new_rounded,
+                          size: 52,
+                          color: enabled
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.45),
+                        ),
                 ),
               ),
-              child: Center(
-                child: busy
-                    ? const SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.power_settings_new_rounded,
-                        size: 58,
-                        color: Colors.white,
-                      ),
+              const IgnorePointer(
+                child: CustomPaint(painter: _PowerIcePainter()),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -801,11 +865,6 @@ class _ConnectionStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = controller.connected
-        ? SumiColors.accent
-        : controller.transitioning
-            ? SumiColors.primary
-            : SumiColors.textSecondary;
     final label = controller.connecting
         ? 'Подключение'
         : controller.disconnecting
@@ -814,186 +873,424 @@ class _ConnectionStatus extends StatelessWidget {
                 ? 'Подключено'
                 : 'Отключено';
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.45),
-                blurRadius: 8,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 9),
-        Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+    return Text(
+      label,
+      style: const TextStyle(
+        color: SumiColors.textSecondary,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
+      ),
     );
   }
 }
 
-class _TrafficSummary extends StatelessWidget {
-  const _TrafficSummary({
-    required this.uploadBps,
-    required this.downloadBps,
+class _BestServers extends StatelessWidget {
+  const _BestServers({
+    required this.servers,
+    required this.selectedServerId,
+    required this.onSelect,
+    required this.onEmptyTap,
   });
 
-  final int uploadBps;
-  final int downloadBps;
+  final List<SumiServer> servers;
+  final String? selectedServerId;
+  final Future<bool> Function(String id) onSelect;
+  final VoidCallback onEmptyTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(
-        color: SumiColors.surface,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: SumiColors.divider),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _TrafficValue(
-              icon: Icons.arrow_upward_rounded,
-              label: 'Отправлено',
-              value: _formatRate(uploadBps),
-              color: SumiColors.primary,
-            ),
-          ),
-          Container(
-            width: 1,
-            height: 34,
-            color: SumiColors.divider,
-          ),
-          Expanded(
-            child: _TrafficValue(
-              icon: Icons.arrow_downward_rounded,
-              label: 'Получено',
-              value: _formatRate(downloadBps),
-              color: SumiColors.accent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatRate(int bitsPerSecond) {
-    final bytesPerSecond = bitsPerSecond / 8;
-    if (bytesPerSecond < 1024) {
-      return '${bytesPerSecond.toStringAsFixed(0)} B/s';
-    }
-    if (bytesPerSecond < 1024 * 1024) {
-      return '${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
-    }
-    return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
-  }
-}
-
-class _TrafficValue extends StatelessWidget {
-  const _TrafficValue({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    final choices = servers.take(3).toList();
+    return Column(
       children: [
-        Icon(icon, size: 17, color: color),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: SumiColors.textSecondary,
-                fontSize: 10,
-              ),
+            const Icon(
+              Icons.bolt_rounded,
+              color: SumiColors.primary,
+              size: 30,
             ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(
+            const SizedBox(width: 8),
+            const Text(
+              'Лучшие сервера',
+              style: TextStyle(
                 color: SumiColors.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.1,
               ),
             ),
           ],
         ),
+        const SizedBox(height: 19),
+        if (choices.isEmpty)
+          TextButton(
+            onPressed: onEmptyTap,
+            child: const Text(
+              'Добавить подписку',
+              style: TextStyle(color: SumiColors.primary),
+            ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < choices.length; index++) ...[
+                if (index > 0) const SizedBox(width: 26),
+                _BestServerItem(
+                  server: choices[index],
+                  selected: choices[index].id == selectedServerId,
+                  onTap: () => onSelect(choices[index].id),
+                ),
+              ],
+            ],
+          ),
       ],
     );
   }
 }
 
-class _ImportButton extends StatelessWidget {
-  const _ImportButton({
-    required this.enabled,
-    required this.onPressed,
+class _BestServerItem extends StatelessWidget {
+  const _BestServerItem({
+    required this.server,
+    required this.selected,
+    required this.onTap,
   });
 
-  final bool enabled;
-  final VoidCallback onPressed;
+  final SumiServer server;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 54,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        gradient: const LinearGradient(
-          colors: [SumiColors.primary, SumiColors.accent],
+    final country = _countryForServer(server);
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 74,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: selected ? 66 : 52,
+              height: selected ? 66 : 52,
+              padding: EdgeInsets.all(selected ? 3 : 1),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: selected
+                    ? Border.all(color: SumiColors.ice, width: 2.2)
+                    : Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: SumiColors.primary.withValues(alpha: 0.4),
+                          blurRadius: 20,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: _CountryFlag(
+                country: country,
+                size: selected ? 60 : 48,
+              ),
+            ),
+            const SizedBox(height: 11),
+            Text(
+              country.shortName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected
+                    ? SumiColors.textPrimary
+                    : SumiColors.textSecondary,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: SumiColors.primary.withValues(alpha: 0.14),
-            blurRadius: 22,
-            offset: const Offset(0, 7),
+      ),
+    );
+  }
+}
+
+class _SubscriptionCard extends StatelessWidget {
+  const _SubscriptionCard({
+    required this.subscription,
+    required this.enabled,
+    required this.onRefresh,
+    required this.onRemove,
+  });
+
+  final SumiSubscription subscription;
+  final bool enabled;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final trafficText = !subscription.hasUserInfo
+        ? 'Данные о трафике не предоставлены'
+        : subscription.hasTrafficLimit
+            ? '${_formatBytes(subscription.usedBytes)} из ${_formatBytes(subscription.totalBytes)}'
+            : 'Безлимитный трафик';
+    final expiryText = subscription.expiresAt == null
+        ? 'Срок действия не указан'
+        : subscription.isExpired
+            ? 'Подписка закончилась'
+            : 'До ${_formatDate(subscription.expiresAt!)}';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 13, 12, 13),
+      decoration: BoxDecoration(
+        color: SumiColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: SumiColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  subscription.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SumiColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Обновить подписку',
+                visualDensity: VisualDensity.compact,
+                onPressed: enabled ? onRefresh : null,
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: SumiColors.primary,
+                  size: 21,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Удалить подписку',
+                visualDensity: VisualDensity.compact,
+                onPressed: enabled ? onRemove : null,
+                icon: const Icon(
+                  Icons.more_horiz_rounded,
+                  color: SumiColors.textSecondary,
+                  size: 22,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(
+                Icons.dns_outlined,
+                color: SumiColors.textSecondary,
+                size: 14,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${subscription.serverIds.length} серверов',
+                style: const TextStyle(
+                  color: SumiColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Обновлено ${_formatDateTime(subscription.updatedAt)}',
+                style: const TextStyle(
+                  color: SumiColors.textMuted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          if (subscription.hasTrafficLimit) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: subscription.usageFraction,
+                minHeight: 6,
+                backgroundColor: SumiColors.track,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  SumiColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              const Icon(
+                Icons.data_usage_rounded,
+                color: SumiColors.primary,
+                size: 15,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  trafficText,
+                  style: const TextStyle(
+                    color: SumiColors.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              Icon(
+                subscription.isExpired
+                    ? Icons.event_busy_rounded
+                    : Icons.calendar_month_rounded,
+                color: subscription.isExpired
+                    ? SumiColors.error
+                    : SumiColors.textSecondary,
+                size: 15,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  expiryText,
+                  style: TextStyle(
+                    color: subscription.isExpired
+                        ? SumiColors.error
+                        : SumiColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Text(
+                'Автообновление: ${subscription.updateIntervalHours} ч',
+                style: const TextStyle(
+                  color: SumiColors.textMuted,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+          if (subscription.announcement?.isNotEmpty == true) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: SumiColors.primary.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                subscription.announcement!,
+                style: const TextStyle(
+                  color: SumiColors.textPrimary,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+          if (subscription.webPageUrl != null ||
+              subscription.supportUrl != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (subscription.webPageUrl != null)
+                  _CopyLinkChip(
+                    label: 'Сайт',
+                    url: subscription.webPageUrl!,
+                  ),
+                if (subscription.supportUrl != null)
+                  _CopyLinkChip(
+                    label: 'Поддержка',
+                    url: subscription.supportUrl!,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
-      child: FilledButton.icon(
-        onPressed: enabled ? onPressed : null,
-        icon: const Icon(Icons.add_link_rounded, size: 19),
-        label: const Text(
-          'Добавить ключ',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        style: FilledButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          foregroundColor: const Color(0xFF031522),
-          disabledBackgroundColor: SumiColors.surfaceRaised,
-          disabledForegroundColor: SumiColors.textSecondary,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(17),
-          ),
+    );
+  }
+}
+
+class _CopyLinkChip extends StatelessWidget {
+  const _CopyLinkChip({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      avatar: const Icon(Icons.link_rounded, size: 15),
+      label: Text(label),
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: url));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ссылка «$label» скопирована')),
+        );
+      },
+      backgroundColor: SumiColors.surface,
+      side: BorderSide.none,
+      labelStyle: const TextStyle(
+        color: SumiColors.textSecondary,
+        fontSize: 11,
+      ),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(
+        color: SumiColors.textMuted,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.1,
+      ),
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 38,
+        height: 4,
+        decoration: BoxDecoration(
+          color: SumiColors.textMuted,
+          borderRadius: BorderRadius.circular(10),
         ),
       ),
     );
@@ -1009,7 +1306,7 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 11, 6, 11),
+      padding: const EdgeInsets.fromLTRB(13, 9, 6, 9),
       decoration: BoxDecoration(
         color: SumiColors.error.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(14),
@@ -1091,7 +1388,7 @@ class _InitializationFailure extends StatelessWidget {
                   onPressed: onRetry,
                   style: FilledButton.styleFrom(
                     backgroundColor: SumiColors.primary,
-                    foregroundColor: const Color(0xFF031522),
+                    foregroundColor: Colors.white,
                   ),
                   child: const Text('Повторить'),
                 ),
@@ -1102,4 +1399,697 @@ class _InitializationFailure extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CountryInfo {
+  const _CountryInfo(this.code, this.name, this.shortName);
+
+  final String code;
+  final String name;
+  final String shortName;
+}
+
+_CountryInfo _countryForServer(SumiServer server) {
+  final candidate = '${server.name} ${server.host}'.toLowerCase();
+  const countries = <String, _CountryInfo>{
+    'fi': _CountryInfo('fi', 'Финляндия', 'Финляндия'),
+    'se': _CountryInfo('se', 'Швеция', 'Швеция'),
+    'nl': _CountryInfo('nl', 'Нидерланды', 'Нидерланды'),
+    'de': _CountryInfo('de', 'Германия', 'Германия'),
+    'pl': _CountryInfo('pl', 'Польша', 'Польша'),
+    'fr': _CountryInfo('fr', 'Франция', 'Франция'),
+    'gb': _CountryInfo('gb', 'Великобритания', 'Британия'),
+    'uk': _CountryInfo('gb', 'Великобритания', 'Британия'),
+    'us': _CountryInfo('us', 'США', 'США'),
+    'ru': _CountryInfo('ru', 'Россия', 'Россия'),
+    'tr': _CountryInfo('tr', 'Турция', 'Турция'),
+    'ch': _CountryInfo('ch', 'Швейцария', 'Швейцария'),
+    'at': _CountryInfo('at', 'Австрия', 'Австрия'),
+    'cz': _CountryInfo('cz', 'Чехия', 'Чехия'),
+    'ee': _CountryInfo('ee', 'Эстония', 'Эстония'),
+    'lv': _CountryInfo('lv', 'Латвия', 'Латвия'),
+    'lt': _CountryInfo('lt', 'Литва', 'Литва'),
+    'es': _CountryInfo('es', 'Испания', 'Испания'),
+    'it': _CountryInfo('it', 'Италия', 'Италия'),
+  };
+
+  const names = <String, String>{
+    'финлянд': 'fi',
+    'finland': 'fi',
+    'швец': 'se',
+    'sweden': 'se',
+    'нидерланд': 'nl',
+    'голланд': 'nl',
+    'netherlands': 'nl',
+    'holland': 'nl',
+    'герман': 'de',
+    'germany': 'de',
+    'польш': 'pl',
+    'poland': 'pl',
+    'франц': 'fr',
+    'france': 'fr',
+    'британ': 'gb',
+    'england': 'gb',
+    'united kingdom': 'gb',
+    'usa': 'us',
+    'united states': 'us',
+    'сша': 'us',
+    'росси': 'ru',
+    'russia': 'ru',
+    'турци': 'tr',
+    'turkey': 'tr',
+    'швейцар': 'ch',
+    'switzerland': 'ch',
+    'австри': 'at',
+    'austria': 'at',
+    'чех': 'cz',
+    'czech': 'cz',
+    'эстон': 'ee',
+    'estonia': 'ee',
+    'латви': 'lv',
+    'latvia': 'lv',
+    'литв': 'lt',
+    'lithuania': 'lt',
+    'испани': 'es',
+    'spain': 'es',
+    'итали': 'it',
+    'italy': 'it',
+  };
+  for (final entry in names.entries) {
+    if (candidate.contains(entry.key)) return countries[entry.value]!;
+  }
+  for (final entry in countries.entries) {
+    if (server.host.toLowerCase().endsWith('.${entry.key}')) {
+      return entry.value;
+    }
+  }
+  return _CountryInfo('xx', server.name, server.name);
+}
+
+class _CountryFlag extends StatelessWidget {
+  const _CountryFlag({required this.country, required this.size});
+
+  final _CountryInfo country;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _CountryFlagPainter(country.code),
+      ),
+    );
+  }
+}
+
+class _CountryFlagPainter extends CustomPainter {
+  const _CountryFlagPainter(this.code);
+
+  final String code;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final circle = Path()..addOval(bounds);
+    canvas.save();
+    canvas.clipPath(circle);
+
+    void rect(Color color, Rect rect) {
+      canvas.drawRect(rect, Paint()..color = color);
+    }
+
+    switch (code) {
+      case 'fi':
+        rect(Colors.white, bounds);
+        rect(
+          const Color(0xFF1766A5),
+          Rect.fromLTWH(size.width * 0.29, 0, size.width * 0.13, size.height),
+        );
+        rect(
+          const Color(0xFF1766A5),
+          Rect.fromLTWH(0, size.height * 0.42, size.width, size.height * 0.15),
+        );
+      case 'se':
+        rect(const Color(0xFF006AA7), bounds);
+        rect(
+          const Color(0xFFFECC00),
+          Rect.fromLTWH(size.width * 0.31, 0, size.width * 0.12, size.height),
+        );
+        rect(
+          const Color(0xFFFECC00),
+          Rect.fromLTWH(0, size.height * 0.43, size.width, size.height * 0.13),
+        );
+      case 'nl':
+        rect(const Color(0xFFAE1C28), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+        rect(
+          const Color(0xFF21468B),
+          Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
+        );
+      case 'de':
+        rect(const Color(0xFF171717), bounds);
+        rect(
+          const Color(0xFFDD0000),
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+        rect(
+          const Color(0xFFFFCE00),
+          Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
+        );
+      case 'pl':
+        rect(Colors.white, bounds);
+        rect(
+          const Color(0xFFDC143C),
+          Rect.fromLTWH(0, size.height / 2, size.width, size.height / 2),
+        );
+      case 'fr':
+        rect(const Color(0xFFED2939), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(size.width / 3, 0, size.width / 3, size.height),
+        );
+        rect(
+          const Color(0xFF002395),
+          Rect.fromLTWH(0, 0, size.width / 3, size.height),
+        );
+      case 'gb':
+        rect(const Color(0xFF012169), bounds);
+        final white = Paint()
+          ..color = Colors.white
+          ..strokeWidth = size.width * 0.23
+          ..strokeCap = StrokeCap.square;
+        canvas.drawLine(
+          Offset(size.width * 0.12, size.height * 0.12),
+          Offset(size.width * 0.88, size.height * 0.88),
+          white,
+        );
+        canvas.drawLine(
+          Offset(size.width * 0.88, size.height * 0.12),
+          Offset(size.width * 0.12, size.height * 0.88),
+          white,
+        );
+        final red = Paint()
+          ..color = const Color(0xFFC8102E)
+          ..strokeWidth = size.width * 0.09
+          ..strokeCap = StrokeCap.square;
+        canvas.drawLine(
+          Offset(size.width * 0.12, size.height * 0.12),
+          Offset(size.width * 0.88, size.height * 0.88),
+          red,
+        );
+        canvas.drawLine(
+          Offset(size.width * 0.88, size.height * 0.12),
+          Offset(size.width * 0.12, size.height * 0.88),
+          red,
+        );
+        rect(
+          Colors.white,
+          Rect.fromLTWH(size.width * 0.42, 0, size.width * 0.16, size.height),
+        );
+        rect(
+          Colors.white,
+          Rect.fromLTWH(0, size.height * 0.42, size.width, size.height * 0.16),
+        );
+        rect(
+          const Color(0xFFC8102E),
+          Rect.fromLTWH(size.width * 0.455, 0, size.width * 0.09, size.height),
+        );
+        rect(
+          const Color(0xFFC8102E),
+          Rect.fromLTWH(0, size.height * 0.455, size.width, size.height * 0.09),
+        );
+      case 'us':
+        rect(Colors.white, bounds);
+        for (var i = 0; i < 7; i++) {
+          rect(
+            const Color(0xFFB22234),
+            Rect.fromLTWH(
+              0,
+              size.height * i / 7,
+              size.width,
+              size.height / 13,
+            ),
+          );
+        }
+        rect(
+          const Color(0xFF3C3B6E),
+          Rect.fromLTWH(0, 0, size.width * 0.48, size.height * 0.55),
+        );
+      case 'ru':
+        rect(Colors.white, bounds);
+        rect(
+          const Color(0xFF0039A6),
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+        rect(
+          const Color(0xFFD52B1E),
+          Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
+        );
+      case 'tr':
+        rect(const Color(0xFFE30A17), bounds);
+        canvas.drawCircle(
+          Offset(size.width * 0.44, size.height * 0.5),
+          size.width * 0.25,
+          Paint()..color = Colors.white,
+        );
+        canvas.drawCircle(
+          Offset(size.width * 0.51, size.height * 0.5),
+          size.width * 0.20,
+          Paint()..color = const Color(0xFFE30A17),
+        );
+        canvas.drawCircle(
+          Offset(size.width * 0.67, size.height * 0.5),
+          size.width * 0.06,
+          Paint()..color = Colors.white,
+        );
+      case 'ch':
+        rect(const Color(0xFFD52B1E), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(size.width * 0.42, size.height * 0.22, size.width * 0.16, size.height * 0.56),
+        );
+        rect(
+          Colors.white,
+          Rect.fromLTWH(size.width * 0.22, size.height * 0.42, size.width * 0.56, size.height * 0.16),
+        );
+      case 'at':
+        rect(const Color(0xFFED2939), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+      case 'cz':
+        rect(Colors.white, bounds);
+        rect(
+          const Color(0xFFD7141A),
+          Rect.fromLTWH(0, size.height / 2, size.width, size.height / 2),
+        );
+        final triangle = Path()
+          ..moveTo(0, 0)
+          ..lineTo(size.width * 0.58, size.height * 0.5)
+          ..lineTo(0, size.height)
+          ..close();
+        canvas.drawPath(triangle, Paint()..color = const Color(0xFF11457E));
+      case 'ee':
+        rect(Colors.white, bounds);
+        rect(
+          const Color(0xFF4891D9),
+          Rect.fromLTWH(0, 0, size.width, size.height / 3),
+        );
+        rect(
+          Colors.black,
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+      case 'lv':
+        rect(const Color(0xFF9E3039), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(0, size.height * 0.42, size.width, size.height * 0.16),
+        );
+      case 'lt':
+        rect(const Color(0xFFC1272D), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
+        );
+        rect(
+          const Color(0xFFFFC72C),
+          Rect.fromLTWH(0, 0, size.width, size.height / 3),
+        );
+      case 'es':
+        rect(const Color(0xFFAA151B), bounds);
+        rect(
+          const Color(0xFFF1BF00),
+          Rect.fromLTWH(0, size.height * 0.25, size.width, size.height * 0.5),
+        );
+      case 'it':
+        rect(const Color(0xFFCE2B37), bounds);
+        rect(
+          Colors.white,
+          Rect.fromLTWH(size.width / 3, 0, size.width / 3, size.height),
+        );
+        rect(
+          const Color(0xFF009246),
+          Rect.fromLTWH(0, 0, size.width / 3, size.height),
+        );
+      default:
+        rect(const Color(0xFF393347), bounds);
+        canvas.drawCircle(
+          Offset(size.width / 2, size.height / 2),
+          size.width * 0.27,
+          Paint()
+            ..color = SumiColors.textSecondary
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = size.width * 0.055,
+        );
+        canvas.drawLine(
+          Offset(size.width * 0.23, size.height / 2),
+          Offset(size.width * 0.77, size.height / 2),
+          Paint()
+            ..color = SumiColors.textSecondary
+            ..strokeWidth = size.width * 0.045,
+        );
+    }
+
+    canvas.restore();
+    canvas.drawCircle(
+      Offset(size.width / 2, size.height / 2),
+      size.width / 2 - 0.6,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.34)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CountryFlagPainter oldDelegate) =>
+      oldDelegate.code != code;
+}
+
+class _IceCardPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(12, 3)
+      ..cubicTo(size.width * 0.16, 0, size.width * 0.18, 7, size.width * 0.29, 4)
+      ..cubicTo(size.width * 0.42, 0, size.width * 0.45, 8, size.width * 0.57, 4)
+      ..cubicTo(size.width * 0.72, 0, size.width * 0.77, 8, size.width - 12, 3);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = SumiColors.ice
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.20, 5),
+      3,
+      Paint()..color = Colors.white.withValues(alpha: 0.75),
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.74, 4),
+      2.3,
+      Paint()..color = SumiColors.iceGlow,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _IceCardPainter oldDelegate) => false;
+}
+
+class _PowerIcePainter extends CustomPainter {
+  const _PowerIcePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 2;
+    final ringRect = Rect.fromCircle(center: center, radius: radius - 1);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2,
+    );
+    canvas.drawArc(
+      ringRect,
+      math.pi * 1.08,
+      math.pi * 0.84,
+      false,
+      Paint()
+        ..color = SumiColors.ice
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+    for (final point in [
+      Offset(size.width * 0.18, size.height * 0.24),
+      Offset(size.width * 0.82, size.height * 0.23),
+      Offset(size.width * 0.76, size.height * 0.29),
+    ]) {
+      canvas.drawCircle(
+        point,
+        4.2,
+        Paint()..color = Colors.white.withValues(alpha: 0.86),
+      );
+    }
+    final flakePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.8)
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    final flake = Offset(size.width * 0.78, size.height * 0.28);
+    canvas.drawLine(
+      flake.translate(-4, 0),
+      flake.translate(4, 0),
+      flakePaint,
+    );
+    canvas.drawLine(
+      flake.translate(0, -4),
+      flake.translate(0, 4),
+      flakePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PowerIcePainter oldDelegate) => false;
+}
+
+class _WinterBackgroundPainter extends CustomPainter {
+  const _WinterBackgroundPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shurikenCenters = [
+      Offset(size.width * 0.21, size.height * 0.34),
+      Offset(size.width * 0.91, size.height * 0.50),
+      Offset(size.width * 0.07, size.height * 0.57),
+      Offset(size.width * 0.78, size.height * 0.68),
+      Offset(size.width * 0.22, size.height * 0.79),
+    ];
+    for (var i = 0; i < shurikenCenters.length; i++) {
+      _drawShuriken(
+        canvas,
+        shurikenCenters[i],
+        size.width * (i == 1 ? 0.09 : 0.075),
+        i.isEven ? 0.56 : -0.38,
+      );
+    }
+
+    final snowflakes = [
+      Offset(size.width * 0.11, size.height * 0.31),
+      Offset(size.width * 0.67, size.height * 0.30),
+      Offset(size.width * 0.94, size.height * 0.41),
+      Offset(size.width * 0.12, size.height * 0.65),
+      Offset(size.width * 0.86, size.height * 0.74),
+      Offset(size.width * 0.53, size.height * 0.76),
+      Offset(size.width * 0.36, size.height * 0.44),
+    ];
+    for (var index = 0; index < snowflakes.length; index++) {
+      _drawSnowflake(
+        canvas,
+        snowflakes[index],
+        index.isEven ? 7 : 4.5,
+        Colors.white.withValues(alpha: index.isEven ? 0.22 : 0.13),
+      );
+    }
+
+    final dots = [
+      Offset(size.width * 0.09, size.height * 0.40),
+      Offset(size.width * 0.84, size.height * 0.31),
+      Offset(size.width * 0.50, size.height * 0.25),
+      Offset(size.width * 0.21, size.height * 0.72),
+      Offset(size.width * 0.91, size.height * 0.60),
+    ];
+    for (final point in dots) {
+      canvas.drawCircle(
+        point,
+        1.5,
+        Paint()..color = Colors.white.withValues(alpha: 0.24),
+      );
+    }
+  }
+
+  void _drawShuriken(Canvas canvas, Offset center, double radius, double angle) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    final path = Path()
+      ..moveTo(0, -radius)
+      ..lineTo(radius * 0.32, -radius * 0.28)
+      ..lineTo(radius, -radius * 0.12)
+      ..lineTo(radius * 0.34, radius * 0.30)
+      ..lineTo(0, radius)
+      ..lineTo(-radius * 0.34, radius * 0.30)
+      ..lineTo(-radius, radius * 0.12)
+      ..lineTo(-radius * 0.32, -radius * 0.28)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()..color = const Color(0xFF242033).withValues(alpha: 0.52),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      radius * 0.16,
+      Paint()..color = SumiColors.background,
+    );
+    canvas.restore();
+  }
+
+  void _drawSnowflake(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Color color,
+  ) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.45
+      ..strokeCap = StrokeCap.round;
+    for (var index = 0; index < 3; index++) {
+      final angle = math.pi * index / 3;
+      final delta = Offset(math.cos(angle), math.sin(angle)) * radius;
+      canvas.drawLine(center - delta, center + delta, paint);
+      final endA = center + delta;
+      final branchA = delta * -0.22;
+      final normal = Offset(-delta.dy, delta.dx) * 0.18;
+      canvas.drawLine(endA, endA + branchA + normal, paint);
+      canvas.drawLine(endA, endA + branchA - normal, paint);
+      final endB = center - delta;
+      canvas.drawLine(endB, endB - branchA + normal, paint);
+      canvas.drawLine(endB, endB - branchA - normal, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WinterBackgroundPainter oldDelegate) => false;
+}
+
+class _SnowBottomPainter extends CustomPainter {
+  const _SnowBottomPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final top = size.height - 36;
+    final path = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, top + 8)
+      ..cubicTo(
+        size.width * 0.12,
+        top - 8,
+        size.width * 0.20,
+        top + 15,
+        size.width * 0.34,
+        top + 4,
+      )
+      ..cubicTo(
+        size.width * 0.50,
+        top - 7,
+        size.width * 0.65,
+        top + 13,
+        size.width * 0.77,
+        top + 1,
+      )
+      ..cubicTo(
+        size.width * 0.88,
+        top - 7,
+        size.width * 0.93,
+        top + 8,
+        size.width,
+        top - 1,
+      )
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFB7A7E9),
+            Color(0xFFF3EFFF),
+            Color(0xFFAFA1DD),
+          ],
+        ).createShader(Rect.fromLTWH(0, top - 10, size.width, 46)),
+    );
+    final highlight = Path()
+      ..moveTo(0, top + 8)
+      ..cubicTo(
+        size.width * 0.12,
+        top - 8,
+        size.width * 0.20,
+        top + 15,
+        size.width * 0.34,
+        top + 4,
+      )
+      ..cubicTo(
+        size.width * 0.50,
+        top - 7,
+        size.width * 0.65,
+        top + 13,
+        size.width * 0.77,
+        top + 1,
+      )
+      ..cubicTo(
+        size.width * 0.88,
+        top - 7,
+        size.width * 0.93,
+        top + 8,
+        size.width,
+        top - 1,
+      );
+    canvas.drawPath(
+      highlight,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.78)
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SnowBottomPainter oldDelegate) => false;
+}
+
+String _formatServerAddress(SumiServer server) {
+  final host = server.host.contains(':') ? '[${server.host}]' : server.host;
+  return '$host:${server.port}';
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes Б';
+  const units = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+  var value = bytes.toDouble();
+  var unit = -1;
+  do {
+    value /= 1024;
+    unit++;
+  } while (value >= 1024 && unit < units.length - 1);
+  return '${value.toStringAsFixed(value >= 10 ? 0 : 1)} ${units[unit]}';
+}
+
+String _formatDate(DateTime date) {
+  final local = date.toLocal();
+  final day = local.day.toString().padLeft(2, '0');
+  final month = local.month.toString().padLeft(2, '0');
+  final year = local.year.toString();
+  return '$day.$month.$year';
+}
+
+String _formatDateTime(DateTime date) {
+  final local = date.toLocal();
+  final day = local.day.toString().padLeft(2, '0');
+  final month = local.month.toString().padLeft(2, '0');
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '$day.$month $hour:$minute';
 }
