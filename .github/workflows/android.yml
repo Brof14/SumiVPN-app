@@ -69,7 +69,7 @@ jobs:
         run: |
           test -d "$NDK_PATH"
           test -f "$NDK_PATH/source.properties"
-          grep -Eq 'Pkg.Revision = 28\\.' "$NDK_PATH/source.properties"
+          grep -Eq 'Pkg.Revision = 28[.]' "$NDK_PATH/source.properties"
           echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
           echo "Using Android NDK: $NDK_PATH"
