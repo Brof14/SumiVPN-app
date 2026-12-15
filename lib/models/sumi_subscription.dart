@@ -41,6 +41,36 @@ class SumiSubscription {
   final bool expireNotificationsEnabled;
   final String? renewUrl;
 
+  SumiSubscription copyWith({
+    List<String>? serverIds,
+    String? announcement,
+    bool clearAnnouncement = false,
+    bool? expireNotificationsEnabled,
+    String? renewUrl,
+  }) {
+    return SumiSubscription(
+      id: id,
+      url: url,
+      title: title,
+      serverIds: serverIds ?? this.serverIds,
+      updatedAt: updatedAt,
+      uploadBytes: uploadBytes,
+      downloadBytes: downloadBytes,
+      totalBytes: totalBytes,
+      hasUserInfo: hasUserInfo,
+      expiresAt: expiresAt,
+      updateIntervalHours: updateIntervalHours,
+      webPageUrl: webPageUrl,
+      supportUrl: supportUrl,
+      announcement: clearAnnouncement ? null : announcement ?? this.announcement,
+      announcementButtonText: announcementButtonText,
+      announcementButtonUrl: announcementButtonUrl,
+      expireNotificationsEnabled:
+          expireNotificationsEnabled ?? this.expireNotificationsEnabled,
+      renewUrl: renewUrl ?? this.renewUrl,
+    );
+  }
+
   int get usedBytes => uploadBytes + downloadBytes;
   int get remainingBytes =>
       totalBytes > 0 ? (totalBytes - usedBytes).clamp(0, totalBytes).toInt() : 0;
