@@ -6,6 +6,7 @@ class ParsedSubscriptionDocument {
   const ParsedSubscriptionDocument({
     required this.content,
     required this.title,
+    required this.hasTitleMetadata,
     required this.uploadBytes,
     required this.downloadBytes,
     required this.totalBytes,
@@ -27,6 +28,7 @@ class ParsedSubscriptionDocument {
 
   final String content;
   final String title;
+  final bool hasTitleMetadata;
   final int uploadBytes;
   final int downloadBytes;
   final int totalBytes;
@@ -55,7 +57,7 @@ class ParsedSubscriptionDocument {
     return SumiSubscription(
       id: id,
       url: url,
-      title: title.isNotEmpty ? title : previous?.title ?? Uri.parse(url).host,
+      title: hasTitleMetadata ? title : previous?.title ?? title,
       serverIds: serverIds,
       updatedAt: updatedAt,
       uploadBytes: hasUserInfo ? uploadBytes : previous?.uploadBytes ?? 0,
@@ -154,6 +156,10 @@ class SubscriptionResponseParser {
     final hasExpireNotificationDirective =
         normalizedHeaders.containsKey('sub-expire') ||
         directives.containsKey('sub-expire');
+    final hasTitleMetadata =
+        normalizedHeaders.containsKey('profile-title') ||
+        directives.containsKey('profile-title') ||
+        normalizedHeaders.containsKey('content-disposition');
     final titleValue = _optionalText(
           _decodeMetadataValue(value('profile-title')),
           maxLength: 25,
@@ -177,6 +183,7 @@ class SubscriptionResponseParser {
                 normalizedHeaders['content-disposition'] ?? '',
               ) ??
               sourceUrl.host,
+      hasTitleMetadata: hasTitleMetadata,
       uploadBytes: usage['upload'] ?? 0,
       downloadBytes: usage['download'] ?? 0,
       totalBytes: usage['total'] ?? 0,
