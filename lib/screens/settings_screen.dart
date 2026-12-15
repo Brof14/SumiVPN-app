@@ -156,9 +156,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      '© 2026 Brof14. SumiVPN распространяется по GNU GPL-3.0, '
-                      'которую разрешает копировать и изменять на её условиях. '
-                      'Программа предоставляется без гарантий.',
+                      '© 2026 Brof14. SumiVPN распространяется по GNU GPL-3.0. '
+                      'Приложение разрешено копировать, изменять и распространять '
+                      'на условиях лицензии. Гарантии не предоставляются.',
                       style: TextStyle(
                         color: SumiColors.textSecondary,
                         fontSize: 11,
