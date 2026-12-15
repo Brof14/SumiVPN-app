@@ -157,7 +157,7 @@ class SingBoxConfigBuilder {
         return {
           'type': 'grpc',
           if (server.parameter('servicename').isNotEmpty)
-            'service_name': server.parameter('serviceName')
+            'service_name': server.parameter('servicename')
           else if (server.parameter('service_name').isNotEmpty)
             'service_name': server.parameter('service_name'),
         };
