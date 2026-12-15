@@ -120,6 +120,14 @@ class SumiController extends ChangeNotifier {
 
       _handleServiceState(await _client.getServiceState());
     } catch (error) {
+      for (final subscription in _subscriptions) {
+        try {
+          await subscription.cancel();
+        } catch (_) {
+          // Continue cleanup so a manual retry can attach fresh listeners.
+        }
+      }
+      _subscriptions.clear();
       _initializationError = _friendlyError(error);
     } finally {
       _initializing = false;
