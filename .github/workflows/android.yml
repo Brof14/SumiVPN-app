@@ -20,7 +20,7 @@ jobs:
   verify:
     name: Analyze, test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -49,6 +49,40 @@ jobs:
 
       - name: Resolve packages
         run: flutter pub get
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+          cache: false
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+
+      - name: Cache sing-box Go modules and build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-sumi-singbox-1.14.9-${{ hashFiles('tool/build_android_singbox.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-sumi-singbox-1.14.9-
+
+      - name: Build stable sing-box Android AAR
+        run: |
+          chmod +x tool/build_android_singbox.sh
+          ./tool/build_android_singbox.sh
+
+      - name: Upload stable sing-box AAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: sumi-stable-libbox-aar
+          path: build/singbox/*
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload dependency lockfile
         uses: actions/upload-artifact@v7
@@ -175,6 +209,22 @@ jobs:
           flutter pub get
           flutter analyze --no-pub integration_test
 
+      - name: Download stable sing-box AAR
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-stable-libbox-aar
+          path: ${{ runner.temp }}/sumi-singbox
+
+      - name: Install stable sing-box AAR
+        working-directory: ${{ runner.temp }}/sumi-integration-host
+        run: |
+          PLUGIN_AAR="$(find "$HOME/.pub-cache/git/checkouts" -type f -path '*/android/libs/libbox.aar' -print -quit)"
+          test -n "$PLUGIN_AAR"
+          EXPECTED_SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/sumi-singbox/SHA256SUMS.txt")"
+          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/sumi-singbox/libbox.aar" | cut -d' ' -f1)"
+          test "$EXPECTED_SHA" = "$ACTUAL_SHA"
+          cp "$RUNNER_TEMP/sumi-singbox/libbox.aar" "$PLUGIN_AAR"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -239,6 +289,12 @@ jobs:
           flutter-version: "3.50.3"
           cache: true
 
+      - name: Download stable sing-box AAR
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-stable-libbox-aar
+          path: ${{ runner.temp }}/sumi-singbox
+
       - name: Configure signing
         env:
           SUMI_KEYSTORE_BASE64: ${{ secrets.SUMI_KEYSTORE_BASE64 }}
@@ -265,6 +321,12 @@ jobs:
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
         run: |
           flutter pub get
+          PLUGIN_AAR="$(find "$HOME/.pub-cache/git/checkouts" -type f -path '*/android/libs/libbox.aar' -print -quit)"
+          test -n "$PLUGIN_AAR"
+          EXPECTED_SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/sumi-singbox/SHA256SUMS.txt")"
+          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/sumi-singbox/libbox.aar" | cut -d' ' -f1)"
+          test "$EXPECTED_SHA" = "$ACTUAL_SHA"
+          cp "$RUNNER_TEMP/sumi-singbox/libbox.aar" "$PLUGIN_AAR"
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE" --dart-define=APP_VERSION="$VERSION"
 
       - name: Verify APK signatures
