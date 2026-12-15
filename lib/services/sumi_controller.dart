@@ -317,8 +317,8 @@ class SumiController extends ChangeNotifier {
     var succeeded = false;
     try {
       if (connected) await _client.disconnect();
-      _selectedServerId = id;
       await _storage.write(key: _selectedServerKey, value: id);
+      _selectedServerId = id;
       succeeded = true;
     } catch (error) {
       _lastError = _friendlyError(error);
