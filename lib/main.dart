@@ -43,7 +43,7 @@ class _SumiAppState extends State<SumiApp> {
     );
 
     return MaterialApp(
-      title: 'Sumi',
+      title: 'SumiVPN',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -76,7 +76,7 @@ class _SumiAppState extends State<SumiApp> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: SumiColors.purpleLight),
+            borderSide: const BorderSide(color: SumiColors.primary),
           ),
         ),
       ),
