@@ -99,6 +99,6 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, вычис
 
 - `lib/` — приложение, модели, VLESS parser и генератор sing-box config.
 - `test/` — unit-тесты парсера и генератора конфигурации.
-- `integration_test/` — отдельный Flutter-пакет для нативной проверки sing-box в Android Emulator. Запуск после старта Android Emulator: `cd integration_test && flutter pub get && flutter test --reporter expanded test/singbox_config_test.dart`.
+- `integration_test/` — отдельный Flutter-пакет для нативной проверки sing-box в Android Emulator. Запуск после старта Android Emulator: `cd integration_test && flutter pub get && flutter test --reporter expanded integration_test/singbox_config_test.dart`.
 - `.github/workflows/` — CI, сборка APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.
