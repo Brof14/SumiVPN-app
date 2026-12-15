@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
     paths-ignore:
       - "pubspec.lock"
+      - "integration_test/pubspec.lock"
   pull_request:
   workflow_dispatch:
 
@@ -67,7 +68,7 @@ jobs:
         run: flutter build apk --debug --no-pub --split-per-abi --target-platform android-arm64
 
       - name: Resolve production dependencies
-        run: flutter pub get --no-dev
+        run: flutter pub get
 
       - name: Build unsigned release APKs (preflight)
         run: |
@@ -77,6 +78,18 @@ jobs:
         run: |
           test -s build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+
+      - name: Resolve integration-test packages
+        working-directory: integration_test
+        run: flutter pub get
+
+      - name: Upload integration-test lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: sumi-integration-lock
+          path: integration_test/pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -98,24 +111,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Download resolved lockfile
+      - name: Download root lockfile
         uses: actions/download-artifact@v8
         with:
           name: sumi-pub-lock
           path: .sumi-lock
 
-      - name: Commit lockfile when changed
+      - name: Download integration-test lockfile
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-integration-lock
+          path: .sumi-integration-lock
+
+      - name: Commit dependency lockfiles when changed
         run: |
           test -s .sumi-lock/pubspec.lock
+          test -s .sumi-integration-lock/pubspec.lock
           cp .sumi-lock/pubspec.lock pubspec.lock
-          if git ls-files --error-unmatch pubspec.lock >/dev/null 2>&1 && git diff --quiet -- pubspec.lock; then
-            echo "pubspec.lock is already up to date"
+          cp .sumi-integration-lock/pubspec.lock integration_test/pubspec.lock
+          git add pubspec.lock integration_test/pubspec.lock
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pubspec.lock
-          git commit -m "build: pin resolved Flutter dependencies"
+          git commit -m "build: pin Flutter dependency lockfiles"
           git push
 
 
@@ -150,8 +171,18 @@ jobs:
           flutter-version: "3.50.3"
           cache: true
 
-      - name: Resolve packages
-        run: flutter pub get
+      - name: Download integration-test lockfile
+        uses: actions/download-artifact@v8
+        with:
+          name: sumi-integration-lock
+          path: .sumi-integration-lock
+
+      - name: Restore integration-test lockfile
+        run: cp .sumi-integration-lock/pubspec.lock integration_test/pubspec.lock
+
+      - name: Resolve integration-test packages
+        working-directory: integration_test
+        run: flutter pub get --enforce-lockfile
 
       - name: Enable KVM
         run: |
@@ -168,7 +199,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -camera-back none
-          script: timeout 300s flutter test --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554
+          script: cd integration_test && timeout 300s flutter test --reporter expanded test/singbox_config_test.dart -d emulator-5554
 
   release:
     name: Sign and publish Android APKs
