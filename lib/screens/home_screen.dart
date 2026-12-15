@@ -634,21 +634,28 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
 
 class _Header extends StatelessWidget {
   const _Header({
+    required this.scale,
     required this.onNotifications,
     required this.onSettings,
   });
 
+  final double scale;
   final VoidCallback onNotifications;
   final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: 56 * scale,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          const Center(child: SumiLogo()),
+          Center(
+            child: Transform.scale(
+              scale: scale,
+              child: const SumiLogo(),
+            ),
+          ),
           Align(
             alignment: Alignment.centerRight,
             child: Row(
@@ -657,19 +664,29 @@ class _Header extends StatelessWidget {
                 IconButton(
                   tooltip: 'Уведомления',
                   onPressed: onNotifications,
-                  icon: const Icon(
+                  constraints: BoxConstraints.tightFor(
+                    width: 48 * scale,
+                    height: 48 * scale,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
                     Icons.notifications_none_rounded,
                     color: SumiColors.textPrimary,
-                    size: 24,
+                    size: 24 * scale,
                   ),
                 ),
                 IconButton(
                   tooltip: 'Настройки',
                   onPressed: onSettings,
-                  icon: const Icon(
+                  constraints: BoxConstraints.tightFor(
+                    width: 48 * scale,
+                    height: 48 * scale,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
                     Icons.settings_rounded,
                     color: SumiColors.textPrimary,
-                    size: 24,
+                    size: 24 * scale,
                   ),
                 ),
               ],
@@ -683,10 +700,12 @@ class _Header extends StatelessWidget {
 
 class _ServerSelector extends StatelessWidget {
   const _ServerSelector({
+    required this.scale,
     required this.server,
     required this.onTap,
   });
 
+  final double scale;
   final SumiServer? server;
   final VoidCallback onTap;
 
@@ -695,34 +714,37 @@ class _ServerSelector extends StatelessWidget {
     final country = server == null ? null : _countryForServer(server!);
     return Material(
       color: SumiColors.surface,
-      borderRadius: BorderRadius.circular(23),
+      borderRadius: BorderRadius.circular(23 * scale),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(23 * scale),
         child: Stack(
           children: [
             Container(
-              height: 106,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              height: 106 * scale,
+              padding: EdgeInsets.symmetric(
+                horizontal: 18 * scale,
+                vertical: 14 * scale,
+              ),
               decoration: BoxDecoration(
                 color: SumiColors.surface,
-                borderRadius: BorderRadius.circular(23),
+                borderRadius: BorderRadius.circular(23 * scale),
                 border: Border.all(color: SumiColors.divider),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.22),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
+                    blurRadius: 22 * scale,
+                    offset: Offset(0, 8 * scale),
                   ),
                 ],
               ),
               child: Row(
                 children: [
                   if (country != null)
-                    _CountryFlag(country: country, size: 48)
+                    _CountryFlag(country: country, size: 48 * scale)
                   else
-                    const _AddSubscriptionMark(),
-                  const SizedBox(width: 14),
+                    _AddSubscriptionMark(size: 48 * scale),
+                  SizedBox(width: 14 * scale),
                   Expanded(
                     child: Text(
                       country?.name ?? 'Добавить подписку',
@@ -735,10 +757,10 @@ class _ServerSelector extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     color: SumiColors.textPrimary,
-                    size: 26,
+                    size: 26 * scale,
                   ),
                 ],
               ),
@@ -756,23 +778,25 @@ class _ServerSelector extends StatelessWidget {
 }
 
 class _AddSubscriptionMark extends StatelessWidget {
-  const _AddSubscriptionMark();
+  const _AddSubscriptionMark({required this.size});
+
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48,
-      height: 48,
+      width: size,
+      height: size,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
           colors: [SumiColors.primary, SumiColors.primaryDeep],
         ),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.add_link_rounded,
         color: Colors.white,
-        size: 23,
+        size: size * 0.48,
       ),
     );
   }
@@ -780,12 +804,14 @@ class _AddSubscriptionMark extends StatelessWidget {
 
 class _PowerButton extends StatelessWidget {
   const _PowerButton({
+    required this.size,
     required this.connected,
     required this.busy,
     required this.enabled,
     required this.onTap,
   });
 
+  final double size;
   final bool connected;
   final bool busy;
   final bool enabled;
@@ -793,6 +819,7 @@ class _PowerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = size / 230;
     final glow = connected ? SumiColors.primaryGlow : SumiColors.primary;
     return Semantics(
       button: true,
@@ -801,22 +828,22 @@ class _PowerButton extends StatelessWidget {
         onTap: busy ? null : onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
-          width: 230,
-          height: 230,
-          padding: const EdgeInsets.all(7),
+          width: size,
+          height: size,
+          padding: EdgeInsets.all(7 * scale),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: SumiColors.ice,
             boxShadow: [
               BoxShadow(
                 color: glow.withValues(alpha: connected ? 0.48 : 0.32),
-                blurRadius: connected ? 52 : 38,
-                spreadRadius: connected ? 7 : 3,
+                blurRadius: (connected ? 52 : 38) * scale,
+                spreadRadius: (connected ? 7 : 3) * scale,
               ),
               BoxShadow(
                 color: Colors.white.withValues(alpha: 0.18),
-                blurRadius: 12,
-                spreadRadius: -3,
+                blurRadius: 12 * scale,
+                spreadRadius: -3 * scale,
               ),
             ],
           ),
@@ -839,17 +866,17 @@ class _PowerButton extends StatelessWidget {
                 ),
                 child: Center(
                   child: busy
-                      ? const SizedBox(
-                          width: 38,
-                          height: 38,
+                      ? SizedBox(
+                          width: 38 * scale,
+                          height: 38 * scale,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2.8,
+                            strokeWidth: 2.8 * scale,
                             color: Colors.white,
                           ),
                         )
                       : Icon(
                           Icons.power_settings_new_rounded,
-                          size: 52,
+                          size: 52 * scale,
                           color: enabled
                               ? Colors.white
                               : Colors.white.withValues(alpha: 0.45),
@@ -896,12 +923,14 @@ class _ConnectionStatus extends StatelessWidget {
 
 class _BestServers extends StatelessWidget {
   const _BestServers({
+    required this.scale,
     required this.servers,
     required this.selectedServerId,
     required this.onSelect,
     required this.onEmptyTap,
   });
 
+  final double scale;
   final List<SumiServer> servers;
   final String? selectedServerId;
   final Future<bool> Function(String id) onSelect;
@@ -937,9 +966,9 @@ class _BestServers extends StatelessWidget {
             const Icon(
               Icons.bolt_rounded,
               color: SumiColors.primary,
-              size: 30,
+              size: 30 * scale,
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8 * scale),
             const Text(
               'Лучшие сервера',
               style: TextStyle(
@@ -951,7 +980,7 @@ class _BestServers extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 19),
+        SizedBox(height: 19 * scale),
         if (choices.isEmpty)
           TextButton(
             onPressed: onEmptyTap,
@@ -968,6 +997,7 @@ class _BestServers extends StatelessWidget {
               for (var index = 0; index < choices.length; index++) ...[
                 
                 _BestServerItem(
+                  scale: scale,
                   server: choices[index],
                   selected: choices[index].id == selectedServerId,
                   onTap: () => onSelect(choices[index].id),
@@ -982,11 +1012,13 @@ class _BestServers extends StatelessWidget {
 
 class _BestServerItem extends StatelessWidget {
   const _BestServerItem({
+    required this.scale,
     required this.server,
     required this.selected,
     required this.onTap,
   });
 
+  final double scale;
   final SumiServer server;
   final bool selected;
   final VoidCallback onTap;
@@ -998,18 +1030,18 @@ class _BestServerItem extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 96,
+        width: 96 * scale,
         child: Column(
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              width: selected ? 96 : 52,
-              height: selected ? 96 : 52,
-              padding: EdgeInsets.all(selected ? 3 : 1),
+              width: (selected ? 96 : 52) * scale,
+              height: (selected ? 96 : 52) * scale,
+              padding: EdgeInsets.all((selected ? 3 : 1) * scale),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: selected
-                    ? Border.all(color: SumiColors.ice, width: 2.2)
+                    ? Border.all(color: SumiColors.ice, width: 2.2 * scale)
                     : Border.all(
                         color: Colors.white.withValues(alpha: 0.08),
                       ),
@@ -1017,18 +1049,18 @@ class _BestServerItem extends StatelessWidget {
                     ? [
                         BoxShadow(
                           color: SumiColors.primary.withValues(alpha: 0.4),
-                          blurRadius: 20,
-                          spreadRadius: 1,
+                          blurRadius: 20 * scale,
+                          spreadRadius: 1 * scale,
                         ),
                       ]
                     : const [],
               ),
               child: _CountryFlag(
                 country: country,
-                size: selected ? 90 : 48,
+                size: (selected ? 90 : 48) * scale,
               ),
             ),
-            const SizedBox(height: 11),
+            SizedBox(height: 11 * scale),
             Text(
               country.shortName,
               maxLines: 1,
