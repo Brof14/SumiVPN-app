@@ -15,22 +15,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _accountIdController;
-
-  @override
-  void initState() {
-    super.initState();
-    _accountIdController = TextEditingController(
-      text: widget.controller.accountId,
-    );
-  }
-
-  @override
-  void dispose() {
-    _accountIdController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -87,8 +71,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 30),
               const _SectionTitle('Аккаунт'),
-              TextField(
-                controller: _accountIdController,
+              TextFormField(
+                key: ValueKey(controller.accountId),
+                initialValue: controller.accountId,
                 readOnly: true,
                 maxLength: 128,
                 decoration: InputDecoration(
@@ -114,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'ID автоматически берётся из UUID первого VLESS-ключа. Он хранится на устройстве и не используется для входа или проверки подписки у провайдера.',
+                'ID берётся из UUID выбранного VLESS-ключа. Он хранится на устройстве и не используется для входа или проверки подписки у провайдера.',
                 style: TextStyle(
                   color: SumiColors.textSecondary,
                   fontSize: 12,
