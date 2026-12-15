@@ -20,6 +20,8 @@ class ParsedSubscriptionDocument {
     required this.expireNotificationsEnabled,
     required this.hasExpireNotificationDirective,
     required this.hasAnnouncementDirective,
+    required this.hasAnnouncementButtonDirective,
+    required this.hasRenewUrlDirective,
     required this.renewUrl,
   });
 
@@ -39,6 +41,8 @@ class ParsedSubscriptionDocument {
   final bool expireNotificationsEnabled;
   final bool hasExpireNotificationDirective;
   final bool hasAnnouncementDirective;
+  final bool hasAnnouncementButtonDirective;
+  final bool hasRenewUrlDirective;
   final String? renewUrl;
 
   SumiSubscription toSubscription({
@@ -64,14 +68,16 @@ class ParsedSubscriptionDocument {
       webPageUrl: webPageUrl ?? previous?.webPageUrl,
       supportUrl: supportUrl ?? previous?.supportUrl,
       announcement: hasAnnouncementDirective ? announcement : previous?.announcement,
-      announcementButtonText:
-          announcementButtonText ?? previous?.announcementButtonText,
-      announcementButtonUrl:
-          announcementButtonUrl ?? previous?.announcementButtonUrl,
+      announcementButtonText: hasAnnouncementButtonDirective
+          ? announcementButtonText
+          : previous?.announcementButtonText,
+      announcementButtonUrl: hasAnnouncementButtonDirective
+          ? announcementButtonUrl
+          : previous?.announcementButtonUrl,
       expireNotificationsEnabled: hasExpireNotificationDirective
           ? expireNotificationsEnabled
           : previous?.expireNotificationsEnabled ?? false,
-      renewUrl: renewUrl ?? previous?.renewUrl,
+      renewUrl: hasRenewUrlDirective ? renewUrl : previous?.renewUrl,
     );
   }
 }
@@ -137,6 +143,14 @@ class SubscriptionResponseParser {
     final hasSubInfoText =
         normalizedHeaders.containsKey('sub-info-text') ||
         directives.containsKey('sub-info-text');
+    final hasAnnouncementButtonDirective =
+        normalizedHeaders.containsKey('sub-info-button-text') ||
+        normalizedHeaders.containsKey('sub-info-button-link') ||
+        directives.containsKey('sub-info-button-text') ||
+        directives.containsKey('sub-info-button-link');
+    final hasRenewUrlDirective =
+        normalizedHeaders.containsKey('sub-expire-button-link') ||
+        directives.containsKey('sub-expire-button-link');
     final hasExpireNotificationDirective =
         normalizedHeaders.containsKey('sub-expire') ||
         directives.containsKey('sub-expire');
@@ -184,6 +198,8 @@ class SubscriptionResponseParser {
           .contains(value('sub-expire').toLowerCase()),
       hasExpireNotificationDirective: hasExpireNotificationDirective,
       hasAnnouncementDirective: hasAnnouncementDirective,
+      hasAnnouncementButtonDirective: hasAnnouncementButtonDirective,
+      hasRenewUrlDirective: hasRenewUrlDirective,
       renewUrl: _optionalUrl(value('sub-expire-button-link')),
     );
   }
