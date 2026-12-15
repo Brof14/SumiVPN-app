@@ -126,8 +126,17 @@ class VlessUriParser {
     if (name.trim().isEmpty) name = host;
 
     final canonicalLink = uri.toString();
+    final identityParameters = Map<String, String>.fromEntries(
+      parameters.entries.toList()
+        ..sort((left, right) => left.key.compareTo(right.key)),
+    );
+    final identityQuery = Uri(queryParameters: identityParameters).query;
+    final serverId = identityQuery.isEmpty
+        ? '$uuid@$host:$port'
+        : '$uuid@$host:$port?$identityQuery';
+
     return SumiServer(
-      id: '$uuid@$host:$port',
+      id: serverId,
       name: name,
       shareLink: canonicalLink,
       host: host,
