@@ -33,3 +33,7 @@ android/key.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Isolated Android integration-test package
+integration_test/.dart_tool/
+integration_test/build/
