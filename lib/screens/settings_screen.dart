@@ -55,8 +55,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         )
                         .toList(),
-                    onChanged: (value) {
-                      if (value != null) controller.setDns(value);
+                    onChanged: (value) async {
+                      if (value == null) return;
+                      final saved = await controller.setDns(value);
+                      if (!saved && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Не удалось сохранить DNS. Попробуйте ещё раз.'),
+                          ),
+                        );
+                      }
                     },
                   ),
                 ),
