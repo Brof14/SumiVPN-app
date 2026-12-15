@@ -112,7 +112,6 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
-source = source.replace("import android.os.Build\n", "")
 
 legacy_methods = [
     "    override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q\n",
