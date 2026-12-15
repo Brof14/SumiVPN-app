@@ -189,7 +189,7 @@ class SubscriptionResponseParser {
         hasSubInfoText ? value('sub-info-text') : value('announce'),
         maxLength: 200,
       ),
-      announcementButtonText: _optionalText(
+      announcementButtonText: _parseAnnouncement(
         value('sub-info-button-text'),
         maxLength: 25,
       ),
