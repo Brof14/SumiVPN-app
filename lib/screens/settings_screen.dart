@@ -55,7 +55,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         )
                         .toList(),
-                    onChanged: (value) async {
+                    onChanged: controller.busy || controller.transitioning
+                        ? null
+                        : (value) async {
                       if (value == null) return;
                       final saved = await controller.setDns(value);
                       if (!saved && context.mounted) {
