@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter_test/flutter_test.dart';\nimport 'package:sumi_vpn/models/sumi_subscription.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sumi_vpn/models/sumi_subscription.dart';
 import 'package:sumi_vpn/services/subscription_response_parser.dart';
 
 void main() {
@@ -29,10 +30,10 @@ void main() {
       expect(result.downloadBytes, 3145728);
       expect(result.totalBytes, 104857600);
       expect(result.hasUserInfo, isTrue);
-      expect(result.expiresAt, DateTime.fromMillisecondsSinceEpoch(
-        1790951622 * 1000,
-        isUtc: true,
-      ));
+      expect(
+        result.expiresAt,
+        DateTime.fromMillisecondsSinceEpoch(1790951622 * 1000, isUtc: true),
+      );
       expect(result.updateIntervalHours, 6);
       expect(result.webPageUrl, 'https://provider.example/account');
       expect(result.supportUrl, 'https://t.me/provider_support');
@@ -118,6 +119,79 @@ $node
       expect(result.content, node);
       expect(result.hasUserInfo, isFalse);
       expect(result.updateIntervalHours, 24);
+    });
+
+    test('reads Happ sub-info and subscription-expiration actions', () {
+      final expireAt = DateTime.now()
+          .toUtc()
+          .add(const Duration(days: 2))
+          .millisecondsSinceEpoch ~/
+          1000;
+      final result = SubscriptionResponseParser.parse(
+        body: node,
+        headers: {
+          'profile-title': 'A very long subscription title that is truncated',
+          'subscription-userinfo':
+              'upload=0; download=12345; total=100000; expire=$expireAt',
+          'sub-info-text': 'Плановое обслуживание',
+          'sub-info-button-text': 'Статус сервиса',
+          'sub-info-button-link': 'https://provider.example/status',
+          'sub-expire': '1',
+          'sub-expire-button-link': 'https://provider.example/renew',
+        },
+        sourceUrl: Uri.parse(sourceUrl),
+      );
+
+      expect(result.title.length, 25);
+      expect(result.announcement, 'Плановое обслуживание');
+      expect(result.announcementButtonText, 'Статус сервиса');
+      expect(result.announcementButtonUrl, 'https://provider.example/status');
+      expect(result.expireNotificationsEnabled, isTrue);
+      expect(result.renewUrl, 'https://provider.example/renew');
+
+      final subscription = result.toSubscription(
+        id: 'sub-1',
+        url: sourceUrl,
+        serverIds: const ['node-1'],
+        updatedAt: DateTime.now().toUtc(),
+      );
+      expect(subscription.visibleAnnouncement, contains('закончится через'));
+      expect(subscription.visibleAnnouncementButtonText, 'Продлить');
+      expect(
+        subscription.visibleAnnouncementButtonUrl,
+        'https://provider.example/renew',
+      );
+    });
+
+    test('honors explicit Happ disable directives for old notices', () {
+      final previous = SumiSubscription(
+        id: 'sub-2',
+        url: sourceUrl,
+        title: 'Old plan',
+        serverIds: const ['old-node'],
+        updatedAt: DateTime.now().toUtc(),
+        announcement: 'Old announcement',
+        expireNotificationsEnabled: true,
+      );
+      final result = SubscriptionResponseParser.parse(
+        body: '''
+#sub-info-text: 0
+#sub-expire: 0
+$node
+''',
+        headers: const {},
+        sourceUrl: Uri.parse(sourceUrl),
+      );
+      final subscription = result.toSubscription(
+        id: previous.id,
+        url: sourceUrl,
+        serverIds: const ['new-node'],
+        updatedAt: DateTime.now().toUtc(),
+        previous: previous,
+      );
+
+      expect(subscription.announcement, isNull);
+      expect(subscription.expireNotificationsEnabled, isFalse);
     });
   });
 }
