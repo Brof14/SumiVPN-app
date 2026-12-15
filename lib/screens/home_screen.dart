@@ -1531,6 +1531,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFF1766A5),
           Rect.fromLTWH(0, size.height * 0.42, size.width, size.height * 0.15),
         );
+        break;
       case 'se':
         rect(const Color(0xFF006AA7), bounds);
         rect(
@@ -1541,6 +1542,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFFECC00),
           Rect.fromLTWH(0, size.height * 0.43, size.width, size.height * 0.13),
         );
+        break;
       case 'nl':
         rect(const Color(0xFFAE1C28), bounds);
         rect(
@@ -1551,6 +1553,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFF21468B),
           Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
         );
+        break;
       case 'de':
         rect(const Color(0xFF171717), bounds);
         rect(
@@ -1561,12 +1564,14 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFFFCE00),
           Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
         );
+        break;
       case 'pl':
         rect(Colors.white, bounds);
         rect(
           const Color(0xFFDC143C),
           Rect.fromLTWH(0, size.height / 2, size.width, size.height / 2),
         );
+        break;
       case 'fr':
         rect(const Color(0xFFED2939), bounds);
         rect(
@@ -1577,6 +1582,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFF002395),
           Rect.fromLTWH(0, 0, size.width / 3, size.height),
         );
+        break;
       case 'gb':
         rect(const Color(0xFF012169), bounds);
         final white = Paint()
@@ -1623,6 +1629,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFC8102E),
           Rect.fromLTWH(0, size.height * 0.455, size.width, size.height * 0.09),
         );
+        break;
       case 'us':
         rect(Colors.white, bounds);
         for (var i = 0; i < 7; i++) {
@@ -1640,6 +1647,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFF3C3B6E),
           Rect.fromLTWH(0, 0, size.width * 0.48, size.height * 0.55),
         );
+        break;
       case 'ru':
         rect(Colors.white, bounds);
         rect(
@@ -1650,6 +1658,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFD52B1E),
           Rect.fromLTWH(0, size.height * 2 / 3, size.width, size.height / 3),
         );
+        break;
       case 'tr':
         rect(const Color(0xFFE30A17), bounds);
         canvas.drawCircle(
@@ -1667,6 +1676,7 @@ class _CountryFlagPainter extends CustomPainter {
           size.width * 0.06,
           Paint()..color = Colors.white,
         );
+        break;
       case 'ch':
         rect(const Color(0xFFD52B1E), bounds);
         rect(
@@ -1677,12 +1687,14 @@ class _CountryFlagPainter extends CustomPainter {
           Colors.white,
           Rect.fromLTWH(size.width * 0.22, size.height * 0.42, size.width * 0.56, size.height * 0.16),
         );
+        break;
       case 'at':
         rect(const Color(0xFFED2939), bounds);
         rect(
           Colors.white,
           Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
         );
+        break;
       case 'cz':
         rect(Colors.white, bounds);
         rect(
@@ -1695,6 +1707,7 @@ class _CountryFlagPainter extends CustomPainter {
           ..lineTo(0, size.height)
           ..close();
         canvas.drawPath(triangle, Paint()..color = const Color(0xFF11457E));
+        break;
       case 'ee':
         rect(Colors.white, bounds);
         rect(
@@ -1705,12 +1718,14 @@ class _CountryFlagPainter extends CustomPainter {
           Colors.black,
           Rect.fromLTWH(0, size.height / 3, size.width, size.height / 3),
         );
+        break;
       case 'lv':
         rect(const Color(0xFF9E3039), bounds);
         rect(
           Colors.white,
           Rect.fromLTWH(0, size.height * 0.42, size.width, size.height * 0.16),
         );
+        break;
       case 'lt':
         rect(const Color(0xFFC1272D), bounds);
         rect(
@@ -1721,6 +1736,7 @@ class _CountryFlagPainter extends CustomPainter {
           const Color(0xFFFFC72C),
           Rect.fromLTWH(0, 0, size.width, size.height / 3),
         );
+        break;
       case 'es':
         rect(const Color(0xFFAA151B), bounds);
         rect(
