@@ -1187,7 +1187,7 @@ class _SubscriptionCard extends StatelessWidget {
               ),
             ],
           ),
-          if (subscription.announcement?.isNotEmpty == true) ...[
+          if (subscription.visibleAnnouncement?.isNotEmpty == true) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -1196,13 +1196,25 @@ class _SubscriptionCard extends StatelessWidget {
                 color: SumiColors.primary.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                subscription.announcement!,
-                style: const TextStyle(
-                  color: SumiColors.textPrimary,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    subscription.visibleAnnouncement!,
+                    style: const TextStyle(
+                      color: SumiColors.textPrimary,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (subscription.visibleAnnouncementButtonText != null) ...[
+                    const SizedBox(height: 7),
+                    _CopyLinkChip(
+                      label: subscription.visibleAnnouncementButtonText!,
+                      url: subscription.visibleAnnouncementButtonUrl ?? '',
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
