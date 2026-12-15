@@ -44,6 +44,22 @@ void main() {
       expect(servers.map((server) => server.name), ['A', 'B']);
     });
 
+    test('keeps different transports on the same endpoint as separate profiles', () {
+      const uuid = '00000000-0000-4000-8000-000000000001';
+      final tcp = VlessUriParser.parse(
+        'vless://$uuid@vpn.example.com:443?security=tls&type=tcp#TCP',
+      );
+      final ws = VlessUriParser.parse(
+        'vless://$uuid@vpn.example.com:443?security=tls&type=ws&path=%2Fedge#WS',
+      );
+      final renamedTcp = VlessUriParser.parse(
+        'vless://$uuid@vpn.example.com:443?type=tcp&security=tls#Primary',
+      );
+
+      expect(tcp.id, isNot(ws.id));
+      expect(tcp.id, renamedTcp.id);
+    });
+
     test('rejects invalid UUIDs', () {
       expect(
         () => VlessUriParser.parse('vless://not-a-uuid@vpn.example.com:443'),
