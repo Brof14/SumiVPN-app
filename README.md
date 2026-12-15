@@ -24,7 +24,8 @@
 ## Требования
 
 - Android 7.0 / API 24 или новее.
-- Flutter stable и Dart, совместимые с зависимостями из `pubspec.yaml`.
+- Flutter 3.50.3 (версия закреплена в CI), Dart из этой поставки.
+- Android SDK и JDK 17.
 - JDK 17 для Android-сборки.
 
 ## Запуск локально
@@ -44,14 +45,42 @@ flutter build apk --release --split-per-abi
 
 ## Релизная подпись
 
-GitHub Actions собирает и тестирует приложение на push/PR. Для публикации APK в GitHub Releases необходимо добавить в Settings → Secrets and variables → Actions следующие repository secrets:
+GitHub Actions выполняет анализ, тесты и ARM64 debug-сборку на push/PR. Релиз создаётся только для тега формата `vX.Y.Z`; workflow подставляет версию из тега и монотонный `versionCode` из номера запуска.
 
-- `SUMI_KEYSTORE_BASE64` — base64 содержимое release keystore.
-- `SUMI_KEYSTORE_PASSWORD`
-- `SUMI_KEY_ALIAS`
-- `SUMI_KEY_PASSWORD`
+Перед первым релизом создай отдельный release keystore локально. Пример для JDK 17:
 
-После этого push тега `vX.Y.Z` запустит подписанную сборку и публикацию APK для поддерживаемых ABI. Без этих секретов workflow намеренно не публикует релиз: APK, подписанный временным debug-ключом runner'а, не подходит для безопасных обновлений поверх предыдущей версии.
+```bash
+keytool -genkeypair -v \
+  -keystore sumi-release.jks \
+  -alias sumi \
+  -keyalg RSA -keysize 4096 \
+  -validity 10000
+```
+
+Сохрани `sumi-release.jks` и пароли в надёжном резервном месте. Потеря keystore не позволит выпускать обновления с прежней подписью. Не добавляй keystore или его base64-копию в Git.
+
+В PowerShell закодируй keystore:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\sumi-release.jks")) |
+  Set-Content -NoNewline ".\\sumi-release.jks.base64"
+```
+
+В GitHub открой Settings → Secrets and variables → Actions и создай repository secrets:
+
+- `SUMI_KEYSTORE_BASE64` — содержимое файла `sumi-release.jks.base64`.
+- `SUMI_KEYSTORE_PASSWORD` — пароль keystore.
+- `SUMI_KEY_ALIAS` — `sumi` (или выбранный alias).
+- `SUMI_KEY_PASSWORD` — пароль ключа.
+
+Публикация:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Workflow собирает отдельно APK для ARM64 и ARMv7, вычисляет SHA-256 и прикладывает файлы к GitHub Release. Без всех четырёх secrets релизный job завершится ошибкой, а не опубликует APK с временной debug-подписью.
 
 ## Важные ограничения
 
