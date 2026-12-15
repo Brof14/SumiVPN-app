@@ -239,13 +239,7 @@ jobs:
 
       - name: Install stable sing-box AAR
         working-directory: ${{ runner.temp }}/sumi-integration-host
-        run: |
-          PLUGIN_AAR="$(find "$HOME/.pub-cache/git/checkouts" -type f -path '*/android/libs/libbox.aar' -print -quit)"
-          test -n "$PLUGIN_AAR"
-          EXPECTED_SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/sumi-singbox/SHA256SUMS.txt")"
-          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/sumi-singbox/libbox.aar" | cut -d' ' -f1)"
-          test "$EXPECTED_SHA" = "$ACTUAL_SHA"
-          cp "$RUNNER_TEMP/sumi-singbox/libbox.aar" "$PLUGIN_AAR"
+        run: bash tool/install_stable_singbox_aar.sh "$RUNNER_TEMP/sumi-singbox"
 
       - name: Enable KVM
         run: |
@@ -351,12 +345,7 @@ jobs:
           cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
           flutter pub get --enforce-lockfile
           bash tool/patch_flutter_singbox_android.sh "$PWD"
-          PLUGIN_AAR="$(find "$HOME/.pub-cache/git/checkouts" -type f -path '*/android/libs/libbox.aar' -print -quit)"
-          test -n "$PLUGIN_AAR"
-          EXPECTED_SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/sumi-singbox/SHA256SUMS.txt")"
-          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/sumi-singbox/libbox.aar" | cut -d' ' -f1)"
-          test "$EXPECTED_SHA" = "$ACTUAL_SHA"
-          cp "$RUNNER_TEMP/sumi-singbox/libbox.aar" "$PLUGIN_AAR"
+          bash tool/install_stable_singbox_aar.sh "$RUNNER_TEMP/sumi-singbox"
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE" --dart-define=APP_VERSION="$VERSION"
 
       - name: Verify APK signatures
