@@ -18,6 +18,7 @@ class SumiController extends ChangeNotifier {
   static const _serversKey = 'sumi.servers.v1';
   static const _selectedServerKey = 'sumi.selected_server.v1';
   static const _dnsKey = 'sumi.dns.v1';
+  static const _maxSavedServers = 64;
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -173,6 +174,13 @@ class SumiController extends ChangeNotifier {
       final parsed = VlessUriParser.parseMany(content);
       final existing = _servers.map((server) => server.id).toSet();
       final added = parsed.where((server) => !existing.contains(server.id)).toList();
+
+      if (_servers.length + added.length > _maxSavedServers) {
+        throw const VlessParseException(
+          'На устройстве можно сохранить не более 64 серверов. '
+          'Удалите ненужные профили и попробуйте ещё раз.',
+        );
+      }
 
       if (added.isNotEmpty) {
         final nextServers = [..._servers, ...added];
