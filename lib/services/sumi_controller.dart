@@ -43,7 +43,7 @@ class SumiController extends ChangeNotifier {
 
   List<SumiServer> get servers => List.unmodifiable(_servers);
   SumiDns get dns => _dns;
-  String get accountId => _accountId;
+  String get accountId => selectedServer?.uuid ?? _accountId;
   ServiceState get serviceState => _serviceState;
   TrafficStats get trafficStats => _trafficStats;
   String get coreVersion => _coreVersion;
@@ -432,7 +432,6 @@ class SumiController extends ChangeNotifier {
         .replaceFirst(RegExp(r'\)$'), '');
   }
 
-  @override
   @override
   void dispose() {
     _durationTicker?.cancel();
