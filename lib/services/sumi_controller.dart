@@ -52,6 +52,8 @@ class SumiController extends ChangeNotifier {
   bool get initializing => _initializing;
   bool get busy => _busy;
   bool get connected => _serviceState.isRunning;
+  bool get connecting => _serviceState == ServiceState.starting;
+  bool get disconnecting => _serviceState == ServiceState.stopping;
   bool get transitioning => _serviceState.isTransitioning;
   Duration get connectionDuration => _connectedAt == null
       ? Duration.zero
