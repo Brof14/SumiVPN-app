@@ -172,11 +172,17 @@ $node
         updatedAt: DateTime.now().toUtc(),
         announcement: 'Old announcement',
         expireNotificationsEnabled: true,
+        announcementButtonText: 'Old action',
+        announcementButtonUrl: 'https://provider.example/old',
+        renewUrl: 'https://provider.example/old-renew',
       );
       final result = SubscriptionResponseParser.parse(
         body: '''
 #sub-info-text: 0
+#sub-info-button-text: 0
+#sub-info-button-link: 0
 #sub-expire: 0
+#sub-expire-button-link: 0
 $node
 ''',
         headers: const {},
@@ -192,6 +198,9 @@ $node
 
       expect(subscription.announcement, isNull);
       expect(subscription.expireNotificationsEnabled, isFalse);
+      expect(subscription.announcementButtonText, isNull);
+      expect(subscription.announcementButtonUrl, isNull);
+      expect(subscription.renewUrl, isNull);
     });
   });
 }
