@@ -20,6 +20,16 @@ void main() {
       expect(server.parameter('pbk'), 'publicKey');
     });
 
+    test('parses an IPv6 literal server address', () {
+      const uuid = '00000000-0000-4000-8000-000000000001';
+      final server = VlessUriParser.parse(
+        'vless://$uuid@[2001:db8::1]:443?security=tls',
+      );
+
+      expect(server.host, '2001:db8::1');
+      expect(server.port, 443);
+    });
+
     test('accepts a share link without the vless scheme', () {
       const link = '00000000-0000-4000-8000-000000000001@edge.example.net:8443'
           '?type=ws&security=tls&path=%2Fedge&host=cdn.example.net#Edge';
