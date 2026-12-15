@@ -209,11 +209,13 @@ jobs:
           SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
+          SUMI_FIELD_TEST_APPROVED: ${{ secrets.SUMI_FIELD_TEST_APPROVED }}
         run: |
           test -n "$SUMI_KEYSTORE_BASE64" || (echo "Missing SUMI_KEYSTORE_BASE64 repository secret" && exit 1)
           test -n "$SUMI_KEYSTORE_PASSWORD" || (echo "Missing SUMI_KEYSTORE_PASSWORD repository secret" && exit 1)
           test -n "$SUMI_KEY_ALIAS" || (echo "Missing SUMI_KEY_ALIAS repository secret" && exit 1)
           test -n "$SUMI_KEY_PASSWORD" || (echo "Missing SUMI_KEY_PASSWORD repository secret" && exit 1)
+          test "$SUMI_FIELD_TEST_APPROVED" = "YES" || (echo "Set SUMI_FIELD_TEST_APPROVED=YES only after completing the real-device test checklist in README.md" && exit 1)
 
       - name: Set up Java
         uses: actions/setup-java@v6
