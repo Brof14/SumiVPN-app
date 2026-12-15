@@ -606,6 +606,19 @@ class _Header extends StatelessWidget {
   }
 }
 
+String _serverCountLabel(int count) {
+  final lastTwo = count % 100;
+  final lastDigit = count % 10;
+  final noun = lastTwo >= 11 && lastTwo <= 14
+      ? 'серверов'
+      : lastDigit == 1
+          ? 'сервер'
+          : lastDigit >= 2 && lastDigit <= 4
+              ? 'сервера'
+              : 'серверов';
+  return '$count $noun';
+}
+
 class _ServerSelector extends StatelessWidget {
   const _ServerSelector({
     required this.server,
@@ -669,7 +682,7 @@ class _ServerSelector extends StatelessWidget {
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : '${server?.host ?? ''}:${server?.port ?? ''} · ${count == 1 ? '1 сервер' : 'серверов: $count'}',
+                          : '${server?.host ?? ''}:${server?.port ?? ''} · ${_serverCountLabel(count)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
