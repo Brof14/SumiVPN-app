@@ -639,22 +639,9 @@ class SumiController extends ChangeNotifier {
         if (subscription.id != removedServer.subscriptionId) {
           return subscription;
         }
-        return SumiSubscription(
-          id: subscription.id,
-          url: subscription.url,
-          title: subscription.title,
+        return subscription.copyWith(
           serverIds:
               subscription.serverIds.where((serverId) => serverId != id).toList(),
-          updatedAt: subscription.updatedAt,
-          uploadBytes: subscription.uploadBytes,
-          downloadBytes: subscription.downloadBytes,
-          totalBytes: subscription.totalBytes,
-          hasUserInfo: subscription.hasUserInfo,
-          expiresAt: subscription.expiresAt,
-          updateIntervalHours: subscription.updateIntervalHours,
-          webPageUrl: subscription.webPageUrl,
-          supportUrl: subscription.supportUrl,
-          announcement: subscription.announcement,
         );
       }).toList();
 
