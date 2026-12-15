@@ -54,7 +54,7 @@ flutter build apk --release --split-per-abi
 
 ## Релизная подпись
 
-GitHub Actions выполняет анализ, тесты и ARM64 debug-сборку на push/PR. Релиз создаётся только для тега формата `vX.Y.Z`; workflow подставляет версию из тега и монотонный `versionCode` из номера запуска.
+GitHub Actions собирает стабильный Android AAR sing-box из закреплённого upstream commit, затем использует этот же артефакт в анализе, unit-тестах, Android Emulator и сборке APK. На push/PR собираются ARM64 debug и ARMv7/ARM64 release preflight APK; релиз создаётся только для тега `vX.Y.Z`, после повторной проверки stable core, field-test approval и подписи. Версия приложения берётся из тега, `versionCode` — из номера workflow run.
 
 Перед первым релизом создай отдельный release keystore локально. Пример для JDK 17:
 
