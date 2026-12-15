@@ -359,12 +359,20 @@ class SumiController extends ChangeNotifier {
     }
   }
 
-  Future<void> setDns(SumiDns value) async {
-    if (_busy) return;
-    if (_dns == value) return;
-    await _storage.write(key: _dnsKey, value: value.name);
-    _dns = value;
-    notifyListeners();
+  Future<bool> setDns(SumiDns value) async {
+    if (_busy) return false;
+    if (_dns == value) return true;
+
+    try {
+      await _storage.write(key: _dnsKey, value: value.name);
+      _dns = value;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      _lastError = _friendlyError(error);
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<void> toggleConnection() async {
