@@ -123,6 +123,11 @@ class SumiController extends ChangeNotifier {
     if (trimmed.isEmpty) {
       throw const VlessParseException('Вставьте VLESS-ключ или HTTPS-ссылку подписки.');
     }
+    if (_busy || transitioning) {
+      throw const VlessParseException(
+        'Дождитесь завершения текущей операции.',
+      );
+    }
 
     _busy = true;
     _lastError = null;
@@ -280,19 +285,42 @@ class SumiController extends ChangeNotifier {
     return succeeded;
   }
 
-  Future<void> removeServer(String id) async {
-    if (_busy || transitioning) return;
-    if (!_servers.any((server) => server.id == id)) return;
-    if (connected && _selectedServerId == id) {
-      await _client.disconnect();
-    }
-    _servers = _servers.where((server) => server.id != id).toList();
-    if (_selectedServerId == id) {
-      _selectedServerId = _servers.isEmpty ? null : _servers.first.id;
-    }
-    await _persistServers();
-    await _storage.write(key: _selectedServerKey, value: _selectedServerId);
+  Future<bool> removeServer(String id) async {
+    if (_busy || transitioning) return false;
+    if (!_servers.any((server) => server.id == id)) return false;
+
+    _busy = true;
     notifyListeners();
+
+    try {
+      if (connected && _selectedServerId == id) {
+        await _client.disconnect();
+      }
+
+      final remaining = _servers.where((server) => server.id != id).toList();
+      final nextSelectedId = _selectedServerId == id
+          ? (remaining.isEmpty ? null : remaining.first.id)
+          : _selectedServerId;
+
+      await _storage.write(
+        key: _serversKey,
+        value: jsonEncode(remaining.map((server) => server.toJson()).toList()),
+      );
+      await _storage.write(
+        key: _selectedServerKey,
+        value: nextSelectedId,
+      );
+
+      _servers = remaining;
+      _selectedServerId = nextSelectedId;
+      return true;
+    } catch (error) {
+      _lastError = _friendlyError(error);
+      return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
   }
 
   Future<void> setDns(SumiDns value) async {
