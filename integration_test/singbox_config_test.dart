@@ -22,6 +22,21 @@ void main() {
             .timeout(const Duration(seconds: 15));
         debugPrint('Sumi native test: sing-box $coreVersion ready');
 
+        const requireStableCore = bool.fromEnvironment(
+          'REQUIRE_STABLE_SINGBOX_CORE',
+          defaultValue: false,
+        );
+        final versionLower = coreVersion.toLowerCase();
+        if (requireStableCore &&
+            (versionLower.contains('alpha') ||
+                versionLower.contains('beta') ||
+                versionLower.contains('rc') ||
+                versionLower.contains('dev'))) {
+          throw StateError(
+            'Release requires a stable sing-box core; found $coreVersion.',
+          );
+        }
+
         const cases = <({String label, String link, SumiDns dns})>[
           (
             label: 'VLESS TLS / TCP',
