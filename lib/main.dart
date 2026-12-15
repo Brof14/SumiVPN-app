@@ -37,7 +37,7 @@ class _SumiAppState extends State<SumiApp> {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: SumiColors.purple,
+      seedColor: SumiColors.primary,
       brightness: Brightness.dark,
       surface: SumiColors.surface,
     );
