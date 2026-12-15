@@ -11,8 +11,12 @@ See [LICENSE](LICENSE).
 
 ## sing-box
 
-The VPN engine is [sing-box](https://github.com/SagerNet/sing-box), embedded
-by the upstream plugin as `libbox.aar`. sing-box is licensed under GPL-3.0.
+The VPN engine is [sing-box](https://github.com/SagerNet/sing-box), built from
+the stable `v1.14.9` tag (commit
+`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) as Android `libbox.aar` by
+`tool/build_android_singbox.sh`. The upstream plugin's bundled prerelease AAR
+is replaced before app, emulator, and release builds. sing-box is licensed
+under GPL-3.0.
 
 ## sing-box-for-android
 
