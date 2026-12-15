@@ -146,9 +146,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
     final minutes = duration.inMinutes.remainder(60);
     final seconds = duration.inSeconds.remainder(60);
     if (hours > 0) {
-      return '\${hours.toString().padLeft(2, '0')}:\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     }
-    return '\${minutes.toString().padLeft(2, '0')}:\${seconds.toString().padLeft(2, '0')}';
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openImportSheet() async {
@@ -378,7 +378,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                               ),
                             ),
                             subtitle: Text(
-                              '\${server.host}:\${server.port}',
+                              '${server.host}:${server.port}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -418,7 +418,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                             content: Text(
                                               selected
                                                   ? 'Текущий сервер будет удалён, VPN-подключение остановится.'
-                                                  : 'Сервер «\${server.name}» будет удалён с устройства.',
+                                                  : 'Сервер «${server.name}» будет удалён с устройства.',
                                             ),
                                             actions: [
                                               TextButton(
@@ -534,7 +534,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen> {
                                       messenger.showSnackBar(
                                         SnackBar(
                                           content: Text(
-                                            'Выбран сервер: \${server.name}',
+                                            'Выбран сервер: ${server.name}',
                                           ),
                                         ),
                                       );
@@ -669,7 +669,7 @@ class _ServerSelector extends StatelessWidget {
                     Text(
                       server == null
                           ? 'Добавьте VLESS-ключ'
-                          : '\${server.host}:\${server.port} · \${count == 1 ? '1 сервер' : 'серверов: $count'}',
+                          : '${server.host}:${server.port} · ${count == 1 ? '1 сервер' : 'серверов: $count'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -877,12 +877,12 @@ class _TrafficSummary extends StatelessWidget {
   String _formatRate(int bitsPerSecond) {
     final bytesPerSecond = bitsPerSecond / 8;
     if (bytesPerSecond < 1024) {
-      return '\${bytesPerSecond.toStringAsFixed(0)} B/s';
+      return '${bytesPerSecond.toStringAsFixed(0)} B/s';
     }
     if (bytesPerSecond < 1024 * 1024) {
-      return '\${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+      return '${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
     }
-    return '\${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
   }
 }
 
