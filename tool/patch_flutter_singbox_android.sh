@@ -68,4 +68,39 @@ elif new not in source:
 path.write_text(source, encoding="utf-8")
 PY
 
-echo "Patched Android DNS bridge for the current sing-box StringIterator API."
+MANAGER_FILE="$PLUGIN_DIR/android/src/main/kotlin/dev/amirzr/singbox/engine/SingboxManager.kt"
+test -s "$MANAGER_FILE"
+
+python3 - "$MANAGER_FILE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = """    fun disconnect() {
+        disconnectCommandClient()
+        val vpn = SingboxVPNService.instance
+        val proxy = SingboxProxyService.instance
+"""
+new = """    fun disconnect() {
+        val vpn = SingboxVPNService.instance
+        val proxy = SingboxProxyService.instance
+        _serviceState.value = if (vpn != null || proxy != null) {
+            SingboxConstants.STATE_STOPPING
+        } else {
+            SingboxConstants.STATE_STOPPED
+        }
+        disconnectCommandClient()
+"""
+if old in source:
+    source = source.replace(old, new, 1)
+elif new not in source:
+    raise SystemExit(
+        "Unexpected SingboxManager.disconnect() implementation; "
+        "refusing an unsafe patch."
+    )
+
+path.write_text(source, encoding="utf-8")
+PY
+
+echo "Patched Android service state to report STOPPING immediately on disconnect."
