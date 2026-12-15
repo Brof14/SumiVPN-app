@@ -18,7 +18,6 @@ class SumiController extends ChangeNotifier {
   static const _serversKey = 'sumi.servers.v1';
   static const _selectedServerKey = 'sumi.selected_server.v1';
   static const _dnsKey = 'sumi.dns.v1';
-  static const _accountIdKey = 'sumi.account_id.v1';
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -30,7 +29,6 @@ class SumiController extends ChangeNotifier {
   List<SumiServer> _servers = [];
   String? _selectedServerId;
   SumiDns _dns = SumiDns.cloudflare;
-  String _accountId = '';
   ServiceState _serviceState = ServiceState.stopped;
   TrafficStats _trafficStats = TrafficStats.zero;
   DateTime? _connectedAt;
@@ -43,7 +41,7 @@ class SumiController extends ChangeNotifier {
 
   List<SumiServer> get servers => List.unmodifiable(_servers);
   SumiDns get dns => _dns;
-  String get accountId => selectedServer?.uuid ?? _accountId;
+  String get accountId => selectedServer?.uuid ?? '';
   ServiceState get serviceState => _serviceState;
   TrafficStats get trafficStats => _trafficStats;
   String get coreVersion => _coreVersion;
@@ -96,7 +94,6 @@ class SumiController extends ChangeNotifier {
         await _storage.write(key: _selectedServerKey, value: _selectedServerId);
       }
       _dns = SumiDnsDetails.fromName(await _storage.read(key: _dnsKey));
-      _accountId = await _storage.read(key: _accountIdKey) ?? '';
 
       await _client.initialize();
       try {
@@ -154,13 +151,6 @@ class SumiController extends ChangeNotifier {
       final parsed = VlessUriParser.parseMany(content);
       final existing = _servers.map((server) => server.id).toSet();
       final added = parsed.where((server) => !existing.contains(server.id)).toList();
-
-      // The first imported VLESS UUID is also shown as the local account ID.
-      // It is not sent to a provider and does not prove a subscription.
-      if (_accountId.isEmpty && parsed.isNotEmpty) {
-        _accountId = parsed.first.uuid;
-        await _storage.write(key: _accountIdKey, value: _accountId);
-      }
 
       if (added.isNotEmpty) {
         _servers = [..._servers, ...added];
@@ -308,20 +298,6 @@ class SumiController extends ChangeNotifier {
   Future<void> setDns(SumiDns value) async {
     _dns = value;
     await _storage.write(key: _dnsKey, value: value.name);
-    notifyListeners();
-  }
-
-  Future<void> saveAccountId(String value) async {
-    final trimmed = value.trim();
-    if (trimmed.length > 128) {
-      throw const FormatException('ID аккаунта не должен превышать 128 символов.');
-    }
-    _accountId = trimmed;
-    if (trimmed.isEmpty) {
-      await _storage.delete(key: _accountIdKey);
-    } else {
-      await _storage.write(key: _accountIdKey, value: trimmed);
-    }
     notifyListeners();
   }
 
