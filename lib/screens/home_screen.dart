@@ -211,7 +211,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
       ),
       builder: (sheetContext) {
         final announcements = controller.subscriptions
-            .where((item) => item.announcement?.isNotEmpty == true)
+            .where((item) => item.visibleAnnouncement?.isNotEmpty == true)
             .toList();
 
         return Padding(
@@ -263,7 +263,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          item.announcement!,
+                          item.visibleAnnouncement!,
                           style: const TextStyle(
                             color: SumiColors.textSecondary,
                             height: 1.4,
