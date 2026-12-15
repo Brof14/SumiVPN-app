@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';\nimport 'package:sumi_vpn/models/sumi_subscription.dart';
 import 'package:sumi_vpn/services/subscription_response_parser.dart';
 
 void main() {
