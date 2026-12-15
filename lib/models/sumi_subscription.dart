@@ -81,38 +81,31 @@ class SumiSubscription {
       ? 0
       : (usedBytes / totalBytes).clamp(0.0, 1.0).toDouble();
 
-  String? get visibleAnnouncement {
+  bool get showsExpiryWarning {
     final expiry = expiresAt;
-    if (expireNotificationsEnabled && expiry != null) {
-      final difference = expiry.difference(DateTime.now().toUtc());
-      if (difference.isNegative || difference == Duration.zero) {
-        return 'Подписка закончилась.';
-      }
-      if (difference <= const Duration(days: 3)) {
-        final days = difference.inDays;
-        if (days == 0) return 'Подписка закончится менее чем через день.';
-        return 'Подписка закончится через $days ${_dayWord(days)}.';
-      }
+    if (!expireNotificationsEnabled || expiry == null) return false;
+    return expiry.difference(DateTime.now().toUtc()) <=
+        const Duration(days: 3);
+  }
+
+  String? get visibleAnnouncement {
+    if (showsExpiryWarning) {
+      final difference = expiresAt!.difference(DateTime.now().toUtc());
+      if (difference <= Duration.zero) return 'Подписка закончилась.';
+      final days = difference.inDays;
+      if (days == 0) return 'Подписка закончится менее чем через день.';
+      return 'Подписка закончится через $days ${_dayWord(days)}.';
     }
     return announcement;
   }
 
   String? get visibleAnnouncementButtonText {
-    final message = visibleAnnouncement;
-    if (message == null) return null;
-    final expiry = expiresAt;
-    if (expireNotificationsEnabled &&
-        expiry != null &&
-        expiry.difference(DateTime.now().toUtc()) <= const Duration(days: 3)) {
-      return 'Продлить';
-    }
-    return announcementButtonText;
+    if (visibleAnnouncement == null) return null;
+    return showsExpiryWarning ? 'Продлить' : announcementButtonText;
   }
 
-  String? get visibleAnnouncementButtonUrl {
-    if (visibleAnnouncementButtonText == 'Продлить') return renewUrl;
-    return announcementButtonUrl;
-  }
+  String? get visibleAnnouncementButtonUrl =>
+      showsExpiryWarning ? renewUrl : announcementButtonUrl;
 
   Map<String, dynamic> toJson() => {
         'id': id,
