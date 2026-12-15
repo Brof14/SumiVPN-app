@@ -1,0 +1,253 @@
+import 'dart:convert';
+
+import '../models/sumi_subscription.dart';
+
+class ParsedSubscriptionDocument {
+  const ParsedSubscriptionDocument({
+    required this.content,
+    required this.title,
+    required this.uploadBytes,
+    required this.downloadBytes,
+    required this.totalBytes,
+    required this.hasUserInfo,
+    required this.expiresAt,
+    required this.updateIntervalHours,
+    required this.webPageUrl,
+    required this.supportUrl,
+    required this.announcement,
+  });
+
+  final String content;
+  final String title;
+  final int uploadBytes;
+  final int downloadBytes;
+  final int totalBytes;
+  final bool hasUserInfo;
+  final DateTime? expiresAt;
+  final int updateIntervalHours;
+  final String? webPageUrl;
+  final String? supportUrl;
+  final String? announcement;
+
+  SumiSubscription toSubscription({
+    required String id,
+    required String url,
+    required List<String> serverIds,
+    required DateTime updatedAt,
+    SumiSubscription? previous,
+  }) {
+    return SumiSubscription(
+      id: id,
+      url: url,
+      title: title.isNotEmpty ? title : previous?.title ?? Uri.parse(url).host,
+      serverIds: serverIds,
+      updatedAt: updatedAt,
+      uploadBytes: hasUserInfo ? uploadBytes : previous?.uploadBytes ?? 0,
+      downloadBytes:
+          hasUserInfo ? downloadBytes : previous?.downloadBytes ?? 0,
+      totalBytes: hasUserInfo ? totalBytes : previous?.totalBytes ?? 0,
+      hasUserInfo: hasUserInfo || (previous?.hasUserInfo ?? false),
+      expiresAt: expiresAt ?? previous?.expiresAt,
+      updateIntervalHours: updateIntervalHours,
+      webPageUrl: webPageUrl ?? previous?.webPageUrl,
+      supportUrl: supportUrl ?? previous?.supportUrl,
+      announcement: announcement ?? previous?.announcement,
+    );
+  }
+}
+
+class SubscriptionResponseParser {
+  static const _metadataKeys = {
+    'profile-title',
+    'subscription-userinfo',
+    'profile-update-interval',
+    'profile-web-page-url',
+    'support-url',
+    'announce',
+  };
+
+  static ParsedSubscriptionDocument parse({
+    required String body,
+    required Map<String, String> headers,
+    required Uri sourceUrl,
+  }) {
+    final normalizedHeaders = <String, String>{
+      for (final entry in headers.entries)
+        entry.key.toLowerCase(): entry.value.trim(),
+    };
+
+    final decodedBody = _decodeBody(body);
+    final directives = <String, String>{};
+    final contentLines = <String>[];
+    final lines = decodedBody.replaceFirst('\uFEFF', '').split(
+          RegExp(r'\r?\n'),
+        );
+
+    for (var index = 0; index < lines.length; index++) {
+      final line = lines[index];
+      final trimmed = line.trim();
+      final match = RegExp(
+        r'^#?\s*([a-z0-9-]+)\s*:\s*(.*)$',
+        caseSensitive: false,
+      ).firstMatch(trimmed);
+
+      if (index < 10 && match != null) {
+        final key = match.group(1)!.toLowerCase();
+        if (_metadataKeys.contains(key)) {
+          directives[key] = match.group(2)!.trim();
+          continue;
+        }
+      }
+      contentLines.add(line);
+    }
+
+    String value(String key) =>
+        normalizedHeaders[key] ?? directives[key] ?? '';
+
+    final titleValue = _decodeMetadataValue(value('profile-title'));
+    final usageValue = value('subscription-userinfo');
+    final usage = _parseUserInfo(usageValue);
+    final expiresAt = usage['expire'] == null || usage['expire'] == 0
+        ? null
+        : _unixDate(usage['expire']!);
+    final updateInterval = int.tryParse(
+          value('profile-update-interval').trim(),
+        ) ??
+        24;
+
+    return ParsedSubscriptionDocument(
+      content: contentLines.join('\n').trim(),
+      title: titleValue.isNotEmpty
+          ? titleValue
+          : _contentDispositionName(
+                normalizedHeaders['content-disposition'] ?? '',
+              ) ??
+              sourceUrl.host,
+      uploadBytes: usage['upload'] ?? 0,
+      downloadBytes: usage['download'] ?? 0,
+      totalBytes: usage['total'] ?? 0,
+      hasUserInfo: usageValue.isNotEmpty,
+      expiresAt: expiresAt,
+      updateIntervalHours: updateInterval.clamp(1, 168),
+      webPageUrl: _optionalUrl(value('profile-web-page-url')),
+      supportUrl: _optionalUrl(value('support-url')),
+      announcement: _optionalText(
+        _decodeMetadataValue(value('announce')),
+        maxLength: 2048,
+      ),
+    );
+  }
+
+  static String _decodeBody(String source) {
+    final text = source.trim();
+    if (text.isEmpty ||
+        RegExp(
+          r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg)://|#(?:profile-title|subscription-userinfo):',
+          caseSensitive: false,
+        ).hasMatch(text)) {
+      return text;
+    }
+
+    final compact = text.replaceAll(RegExp(r'\s+'), '');
+    if (compact.isEmpty ||
+        !RegExp(r'^[a-zA-Z0-9+/_=-]+$').hasMatch(compact)) {
+      return text;
+    }
+
+    try {
+      final normalized = compact.replaceAll('-', '+').replaceAll('_', '/');
+      final decoded = utf8.decode(
+        base64.decode(base64.normalize(normalized)),
+        allowMalformed: false,
+      ).replaceFirst('\uFEFF', '').trim();
+      if (RegExp(
+        r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg)://|#(?:profile-title|subscription-userinfo):',
+        caseSensitive: false,
+      ).hasMatch(decoded)) {
+        return decoded;
+      }
+    } on FormatException {
+      // The response is plain text, not a base64-encoded subscription.
+    }
+    return text;
+  }
+
+  static Map<String, int> _parseUserInfo(String source) {
+    final values = <String, int>{};
+    for (final match in RegExp(
+      r'(upload|download|total|expire)\s*=\s*(\d+)',
+      caseSensitive: false,
+    ).allMatches(source)) {
+      final value = int.tryParse(match.group(2)!);
+      if (value != null) values[match.group(1)!.toLowerCase()] = value;
+    }
+    return values;
+  }
+
+  static DateTime? _unixDate(int value) {
+    try {
+      return DateTime.fromMillisecondsSinceEpoch(
+        value * 1000,
+        isUtc: true,
+      );
+    } on RangeError {
+      return null;
+    }
+  }
+
+  static String _decodeMetadataValue(String value) {
+    final trimmed = value.trim();
+    if (!trimmed.toLowerCase().startsWith('base64:')) return trimmed;
+    final encoded = trimmed.substring('base64:'.length).trim();
+    try {
+      return utf8.decode(
+        base64.decode(base64.normalize(encoded)),
+        allowMalformed: false,
+      ).trim();
+    } on FormatException {
+      return trimmed;
+    }
+  }
+
+  static String? _contentDispositionName(String source) {
+    if (source.isEmpty) return null;
+    final extended = RegExp(
+      r"filename\*\s*=\s*(?:UTF-8'')?([^;]+)",
+      caseSensitive: false,
+    ).firstMatch(source);
+    if (extended != null) {
+      final value = extended.group(1)!.trim().replaceAll('"', '');
+      try {
+        return Uri.decodeComponent(value);
+      } on FormatException {
+        return value;
+      }
+    }
+
+    final regular = RegExp(
+      r'filename\s*=\s*"?([^";]+)"?',
+      caseSensitive: false,
+    ).firstMatch(source);
+    return regular?.group(1)?.trim();
+  }
+
+  static String? _optionalUrl(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.length > 2048) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        !{'https', 'http', 'tg'}.contains(uri.scheme.toLowerCase())) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  static String? _optionalText(String value, {required int maxLength}) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed.length > maxLength
+        ? trimmed.substring(0, maxLength)
+        : trimmed;
+  }
+}

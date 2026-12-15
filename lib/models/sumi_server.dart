@@ -7,6 +7,7 @@ class SumiServer {
     required this.port,
     required this.uuid,
     required this.parameters,
+    this.subscriptionId,
   });
 
   final String id;
@@ -16,9 +17,28 @@ class SumiServer {
   final int port;
   final String uuid;
   final Map<String, String> parameters;
+  final String? subscriptionId;
 
   String parameter(String key, [String fallback = '']) =>
       parameters[key] ?? fallback;
+
+  SumiServer copyWith({
+    String? id,
+    String? subscriptionId,
+    bool clearSubscriptionId = false,
+  }) {
+    return SumiServer(
+      id: id ?? this.id,
+      name: name,
+      shareLink: shareLink,
+      host: host,
+      port: port,
+      uuid: uuid,
+      parameters: parameters,
+      subscriptionId:
+          clearSubscriptionId ? null : subscriptionId ?? this.subscriptionId,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -28,6 +48,7 @@ class SumiServer {
         'port': port,
         'uuid': uuid,
         'parameters': parameters,
+        'subscriptionId': subscriptionId,
       };
 
   factory SumiServer.fromJson(Map<String, dynamic> json) {
@@ -42,6 +63,7 @@ class SumiServer {
       parameters: rawParameters.map(
         (key, value) => MapEntry(key.toString(), value.toString()),
       ),
+      subscriptionId: json['subscriptionId'] as String?,
     );
   }
 }
