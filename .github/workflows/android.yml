@@ -66,9 +66,12 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug --no-pub --split-per-abi --target-platform android-arm64
 
+      - name: Resolve production dependencies
+        run: flutter pub get --no-dev
+
       - name: Build unsigned release APKs (preflight)
         run: |
-          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "1.0.0" --build-number "1"
+          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "0.0.1" --build-number "1"
 
       - name: Verify release APK outputs
         run: |
@@ -236,7 +239,7 @@ jobs:
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
         run: |
-          flutter pub get
+          flutter pub get --no-dev
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE"
 
       - name: Verify APK signatures
