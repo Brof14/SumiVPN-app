@@ -154,6 +154,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         height: 1.4,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '© 2026 Brof14. SumiVPN распространяется по GNU GPL-3.0, '
+                      'которую разрешает копировать и изменять на её условиях. '
+                      'Программа предоставляется без гарантий.',
+                      style: TextStyle(
+                        color: SumiColors.textSecondary,
+                        fontSize: 11,
+                        height: 1.45,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            const ClipboardData(
+                              text: 'https://www.gnu.org/licenses/gpl-3.0.html',
+                            ),
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Ссылка на GPL-3.0 скопирована.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Ссылка на GPL-3.0'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: SumiColors.primary,
+                          padding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
