@@ -18,6 +18,12 @@ coverage/
 **/generated/
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+android/key.properties
+*.jks.base64
+*.keystore.base64
 
 # IDE
 .idea/
