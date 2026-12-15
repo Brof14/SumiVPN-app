@@ -43,7 +43,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          version: "3.50.3"
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Resolve packages
@@ -64,13 +64,13 @@ jobs:
         run: flutter test --no-pub
 
       - name: Build debug APK
-        run: flutter build apk --debug --no-pub --target-platform android-arm64
+        run: flutter build apk --debug --no-pub --split-per-abi --target-platform android-arm64
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: sumi-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -135,7 +135,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          version: "3.50.3"
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Resolve packages
@@ -200,7 +200,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          version: "3.50.3"
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Configure signing

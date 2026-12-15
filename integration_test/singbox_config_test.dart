@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_singbox_client/flutter_singbox_client.dart';
 import 'package:integration_test/integration_test.dart';
@@ -17,11 +18,11 @@ void main() {
         // Keep the native smoke-test deliberately small. The unit tests cover
         // the complete transport matrix; this verifies the actual Android
         // libbox runtime and the two primary VLESS security modes.
-        print('Sumi native test: initializing sing-box');
+        debugPrint('Sumi native test: initializing sing-box');
         await client.initialize().timeout(const Duration(seconds: 45));
         final coreVersion = await client.getCoreVersion()
             .timeout(const Duration(seconds: 15));
-        print('Sumi native test: sing-box $coreVersion ready');
+        debugPrint('Sumi native test: sing-box $coreVersion ready');
 
         const links = <String>[
           'vless://00000000-0000-4000-8000-000000000001@vpn.example.com:443'
@@ -40,11 +41,11 @@ void main() {
             server: server,
             dns: SumiDns.cloudflare,
           );
-          print('Sumi native test: validating ${server.parameter('security')}/${server.parameter('type')}');
+          debugPrint('Sumi native test: validating ${server.parameter('security')}/${server.parameter('type')}');
           await client.checkConfig(config).timeout(const Duration(seconds: 45));
         }
 
-        print('Sumi native test: all configs accepted');
+        debugPrint('Sumi native test: all configs accepted');
       } finally {
         await client.dispose().timeout(const Duration(seconds: 15));
       }
