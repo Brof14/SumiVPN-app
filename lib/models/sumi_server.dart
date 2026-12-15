@@ -56,7 +56,7 @@ extension SumiDnsDetails on SumiDns {
       case SumiDns.google:
         return 'Google · 8.8.8.8';
       case SumiDns.adguard:
-        return 'AdGuard · без рекламы';
+        return 'AdGuard · 94.140.14.14';
     }
   }
 
