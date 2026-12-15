@@ -29,16 +29,20 @@
 
 - Android 7.0 / API 24 или новее.
 - Flutter 3.50.3 (версия закреплена в CI), Dart из этой поставки.
-- Android SDK и JDK 17.
+- Android SDK, Android NDK r28 и JDK 17.
+- Go 1.26.11, Git и Python 3 для сборки стабильного Android AAR sing-box.
 
 ## Запуск локально
 
 ```bash
 flutter pub get
+bash tool/build_android_singbox.sh
 flutter analyze
 flutter test
 flutter run
 ```
+
+Скрипт собирает `libbox.aar` из официального sing-box `v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) и подменяет AAR в локальном Pub cache. На Windows запускай его из Git Bash или WSL после настройки `ANDROID_HOME` и `ANDROID_NDK_HOME`. CI выполняет эту сборку автоматически.
 
 Release APK:
 
@@ -46,7 +50,7 @@ Release APK:
 flutter build apk --release --split-per-abi
 ```
 
-Без настроенного release keystore локальная release-сборка не предназначена для распространения. Подписанные APK для пользователей публикуются через GitHub Actions после настройки четырёх secrets ниже.
+Перед локальной release-сборкой сначала выполни `bash tool/build_android_singbox.sh`, чтобы APK использовал стабильное ядро. Без настроенного release keystore локальная сборка не предназначена для распространения. Подписанные APK для пользователей публикуются через GitHub Actions после настройки signing secrets и прохождения проверок ниже.
 
 ## Релизная подпись
 
@@ -107,7 +111,7 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, прове
 - Приложение не содержит собственного backend, биллинга или панели управления аккаунтом.
 - Поддержка конкретной VLESS-конфигурации зависит от транспорта и параметров сервера. Конфигурация проверяется встроенным sing-box до запуска.
 - Успешная сборка не заменяет проверку на реальном устройстве: нужны тесты IPv4/IPv6, DNS, смены сети, сна устройства и переподключения с реальными узлами.
-- Зафиксированный upstream `flutter_singbox_client` на commit `c8538b7bd3eca2d8618fc5dae495215cc535a9e4` включает Android core sing-box `1.14.0-alpha.20`. Это prerelease-ядро, не стабильная production-версия. Перед публикацией необходимо обновить или самостоятельно пересобрать совместимые Android bridge и `libbox.aar` на стабильном sing-box, затем повторить emulator и field tests. CI разрешает prerelease-ядро при PR-проверках, но блокирует релизный тег, если runtime сообщает alpha/beta/rc/dev.
+- В upstream `flutter_singbox_client` закреплённый AAR содержит `sing-box 1.14.0-alpha.20`. Проект не использует этот бинарный файл для сборки APK: `tool/build_android_singbox.sh` заменяет его на воспроизводимо собранный официальный стабильный `sing-box v1.14.9` (commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0`). CI передаёт один и тот же AAR в сборку APK и Android Emulator; при релизном теге integration test дополнительно запрещает alpha/beta/rc/dev runtime.
 - В текущем проекте нет заявления о прохождении Google Play VPN declaration или публикации в Google Play.
 
 ## Структура
@@ -115,5 +119,6 @@ Workflow собирает отдельно APK для ARM64 и ARMv7, прове
 - `lib/` — приложение, модели, VLESS parser и генератор sing-box config.
 - `test/` — unit-тесты парсера и генератора конфигурации.
 - `integration_test/` — проверки встроенного sing-box в Android Emulator. CI запускает их в изолированной временной копии приложения с тем же Android host project. Зависимость `integration_test` намеренно не добавлена в production `pubspec.yaml`: она регистрирует тестовый Android-плагин, который не должен попадать в релизный APK. Тесты проверяют принятие конфигураций ядром, но не подтверждают подключение к реальному VPN-серверу.
-- `.github/workflows/` — CI, сборка APK и подписанная публикация по тегу.
+- `tool/build_android_singbox.sh` — сборка закреплённого стабильного Android `libbox.aar`.
+- `.github/workflows/` — CI, сборка нативного ядра, APK и подписанная публикация по тегу.
 - `PRIVACY.md` — описание локального хранения и сетевого поведения.
