@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - "pubspec.lock"
   pull_request:
   workflow_dispatch:
 
@@ -27,6 +29,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-sumi-gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-sumi-gradle-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -84,7 +96,7 @@ jobs:
         run: |
           test -s .sumi-lock/pubspec.lock
           cp .sumi-lock/pubspec.lock pubspec.lock
-          if git diff --quiet -- pubspec.lock; then
+          if git ls-files --error-unmatch pubspec.lock >/dev/null 2>&1 && git diff --quiet -- pubspec.lock; then
             echo "pubspec.lock is already up to date"
             exit 0
           fi
@@ -108,6 +120,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-sumi-gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-sumi-gradle-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -163,6 +185,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-sumi-gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-sumi-gradle-
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
