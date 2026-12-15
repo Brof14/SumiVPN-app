@@ -6,7 +6,6 @@ set -euo pipefail
 readonly SINGBOX_VERSION="${SINGBOX_VERSION:-v1.14.9}"
 readonly SINGBOX_COMMIT="45705f2fd5aaece9b64ee55802b5ec04e658c6a0"
 readonly PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly PUB_CACHE_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
 readonly TEMP_ROOT="$(mktemp -d)"
 readonly SINGBOX_DIR="$TEMP_ROOT/sing-box"
 readonly OUTPUT_DIR="$PROJECT_ROOT/build/singbox"
