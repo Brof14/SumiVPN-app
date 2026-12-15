@@ -199,7 +199,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -camera-back none
-          script: cd integration_test && timeout 300s flutter test --reporter expanded test/singbox_config_test.dart -d emulator-5554
+          script: cd integration_test && timeout 300s flutter test --reporter expanded integration_test/singbox_config_test.dart -d emulator-5554
 
   release:
     name: Sign and publish Android APKs
