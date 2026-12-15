@@ -21,11 +21,11 @@ class MainActivity : FlutterActivity() {
             }
 
             val rawUrl = call.argument<String>("url")
-            val uri = rawUrl?.let(Uri::parse)
+            val uri = rawUrl?.let { Uri.parse(it) }
             val scheme = uri?.scheme?.lowercase()
             if (uri == null ||
                 uri.host.isNullOrBlank() ||
-                scheme !in setOf("https", "http", "tg")
+                (scheme != "https" && scheme != "http" && scheme != "tg")
             ) {
                 result.error("invalid_url", "Unsupported subscription link.", null)
                 return@setMethodCallHandler
