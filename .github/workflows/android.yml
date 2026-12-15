@@ -32,7 +32,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -51,7 +51,7 @@ jobs:
         run: flutter pub get
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: "1.26.11"
           cache: false
@@ -76,7 +76,7 @@ jobs:
           grep 'Pkg.Revision' "$NDK_PATH/source.properties"
 
       - name: Cache sing-box Go modules and build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
@@ -182,7 +182,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -290,7 +290,7 @@ jobs:
           java-version: "17"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: |
             ~/.gradle/caches
