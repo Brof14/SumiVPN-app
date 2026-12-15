@@ -219,6 +219,13 @@ class SumiController extends ChangeNotifier {
             'Ссылка подписки должна быть публичной HTTPS-ссылкой без логина и пароля.',
           );
         }
+        final alreadyImported =
+            _subscriptions.any((subscription) => subscription.url == uri.toString());
+        if (connected && alreadyImported) {
+          throw const VlessParseException(
+            'Отключите VPN перед обновлением этой подписки.',
+          );
+        }
         final response = await _downloadSubscription(uri);
         final document = SubscriptionResponseParser.parse(
           body: response.body,
@@ -506,6 +513,11 @@ class SumiController extends ChangeNotifier {
 
   Future<bool> refreshSubscription(String id) async {
     if (_busy || transitioning) return false;
+    if (connected) {
+      _lastError = 'Отключите VPN перед обновлением подписки.';
+      notifyListeners();
+      return false;
+    }
     final index = _subscriptions.indexWhere((item) => item.id == id);
     if (index < 0) return false;
 
@@ -545,7 +557,7 @@ class SumiController extends ChangeNotifier {
   }
 
   Future<void> refreshDueSubscriptions() async {
-    if (_busy || transitioning || _subscriptions.isEmpty) return;
+    if (_busy || transitioning || connected || _subscriptions.isEmpty) return;
     final now = DateTime.now().toUtc();
     final due = _subscriptions.where((subscription) {
       return !subscription.updatedAt
