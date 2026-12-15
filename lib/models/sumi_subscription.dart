@@ -14,6 +14,10 @@ class SumiSubscription {
     this.webPageUrl,
     this.supportUrl,
     this.announcement,
+    this.announcementButtonText,
+    this.announcementButtonUrl,
+    this.expireNotificationsEnabled = false,
+    this.renewUrl,
   });
 
   final String id;
@@ -32,6 +36,10 @@ class SumiSubscription {
   final String? webPageUrl;
   final String? supportUrl;
   final String? announcement;
+  final String? announcementButtonText;
+  final String? announcementButtonUrl;
+  final bool expireNotificationsEnabled;
+  final String? renewUrl;
 
   int get usedBytes => uploadBytes + downloadBytes;
   int get remainingBytes =>
@@ -42,6 +50,39 @@ class SumiSubscription {
   double get usageFraction => !hasTrafficLimit
       ? 0
       : (usedBytes / totalBytes).clamp(0.0, 1.0).toDouble();
+
+  String? get visibleAnnouncement {
+    final expiry = expiresAt;
+    if (expireNotificationsEnabled && expiry != null) {
+      final difference = expiry.difference(DateTime.now().toUtc());
+      if (difference.isNegative || difference == Duration.zero) {
+        return 'Подписка закончилась.';
+      }
+      if (difference <= const Duration(days: 3)) {
+        final days = difference.inDays;
+        if (days == 0) return 'Подписка закончится менее чем через день.';
+        return 'Подписка закончится через $days ${_dayWord(days)}.';
+      }
+    }
+    return announcement;
+  }
+
+  String? get visibleAnnouncementButtonText {
+    final message = visibleAnnouncement;
+    if (message == null) return null;
+    final expiry = expiresAt;
+    if (expireNotificationsEnabled &&
+        expiry != null &&
+        expiry.difference(DateTime.now().toUtc()) <= const Duration(days: 3)) {
+      return 'Продлить';
+    }
+    return announcementButtonText;
+  }
+
+  String? get visibleAnnouncementButtonUrl {
+    if (visibleAnnouncementButtonText == 'Продлить') return renewUrl;
+    return announcementButtonUrl;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -58,6 +99,10 @@ class SumiSubscription {
         'webPageUrl': webPageUrl,
         'supportUrl': supportUrl,
         'announcement': announcement,
+        'announcementButtonText': announcementButtonText,
+        'announcementButtonUrl': announcementButtonUrl,
+        'expireNotificationsEnabled': expireNotificationsEnabled,
+        'renewUrl': renewUrl,
       };
 
   factory SumiSubscription.fromJson(Map<String, dynamic> json) {
@@ -80,6 +125,20 @@ class SumiSubscription {
       webPageUrl: json['webPageUrl'] as String?,
       supportUrl: json['supportUrl'] as String?,
       announcement: json['announcement'] as String?,
+      announcementButtonText: json['announcementButtonText'] as String?,
+      announcementButtonUrl: json['announcementButtonUrl'] as String?,
+      expireNotificationsEnabled:
+          json['expireNotificationsEnabled'] as bool? ?? false,
+      renewUrl: json['renewUrl'] as String?,
     );
   }
+}
+
+String _dayWord(int count) {
+  final lastTwo = count % 100;
+  final lastDigit = count % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
+  if (lastDigit == 1) return 'день';
+  if (lastDigit >= 2 && lastDigit <= 4) return 'дня';
+  return 'дней';
 }
