@@ -42,7 +42,7 @@ void main() {
           );
         }
 
-        const cases = <({String label, String link, SumiDns dns})>[
+        final cases = <({String label, String link, SumiDns dns})>[
           (
             label: 'VLESS TCP without TLS',
             link: 'vless://00000000-0000-4000-8000-000000000008@vpn.example.com:443?type=tcp&security=none#TCP',
