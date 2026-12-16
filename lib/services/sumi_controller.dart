@@ -418,7 +418,7 @@ class SumiController extends ChangeNotifier {
         if (contentLength != null && contentLength > _maxSubscriptionBytes) {
           await response.stream.drain();
           throw const VlessParseException(
-            'Файл подписки превышает 2 МБ.',
+            'Файл подписки превышает 16 МБ.',
           );
         }
 
@@ -440,7 +440,7 @@ class SumiController extends ChangeNotifier {
             receivedBytes += chunk.length;
             if (receivedBytes > _maxSubscriptionBytes) {
               throw const VlessParseException(
-                'Файл подписки превышает 2 МБ.',
+                'Файл подписки превышает 16 МБ.',
               );
             }
             bytes.add(chunk);
