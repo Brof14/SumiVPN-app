@@ -9,6 +9,7 @@ import '../models/sumi_server.dart';
 import '../models/sumi_subscription.dart';
 import '../services/sumi_controller.dart';
 import '../theme/sumi_colors.dart';
+import '../widgets/snowfall_layer.dart';
 import '../widgets/sumi_logo.dart';
 import 'settings_screen.dart';
 
@@ -52,38 +53,10 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        if (controller.initializing) {
-          return const Scaffold(
-            backgroundColor: SumiColors.background,
-            body: Center(
-              child: CircularProgressIndicator(color: SumiColors.primary),
-            ),
-          );
-        }
-
-        if (controller.initializationError != null) {
-          return _InitializationFailure(
-            message: controller.initializationError!,
-            onRetry: controller.initialize,
-          );
-        }
-
         final server = controller.selectedServer;
-        return Scaffold(
-          backgroundColor: SumiColors.background,
-          body: Stack(
-            children: [
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _WinterBackgroundPainter()),
-                ),
-              ),
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _SnowBottomPainter()),
-                ),
-              ),
-              SafeArea(
+        return WinterScaffold(
+          snowEnabled: controller.snowEnabled,
+          body: SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final scale =
@@ -151,7 +124,9 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                           : controller.disconnecting
                                               ? 'Завершаем соединение'
                                               : server == null
-                                                  ? 'Добавьте подписку'
+                                                  ? (controller.syncingKey
+                                                      ? 'Загружаем серверы…'
+                                                      : 'Серверы не загружены')
                                                   : 'Нажмите, чтобы подключиться',
                                       style: const TextStyle(
                                         color: SumiColors.textSecondary,
@@ -167,13 +142,30 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                   onDismiss: controller.clearError,
                                 ),
                               ],
+                              if (controller.keySyncError != null) ...[
+                                const SizedBox(height: 14),
+                                _ErrorBanner(
+                                  message: controller.keySyncError!,
+                                  onDismiss: controller.clearError,
+                                  actionLabel: controller.syncingKey
+                                      ? null
+                                      : 'Повторить',
+                                  onAction: controller.syncingKey
+                                      ? null
+                                      : controller.syncKeyServers,
+                                ),
+                              ],
                               SizedBox(height: (compact ? 70 : 140) * scale),
                               _BestServers(
                                 scale: scale,
                                 servers: controller.servers,
                                 selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
-                                onEmptyTap: _openImportSheet,
+                                onEmptyTap: controller.syncKeyServers,
+                                emptyLabel: controller.syncingKey
+                                    ? 'Загружаем серверы…'
+                                    : 'Загрузить серверы',
+                                emptyBusy: controller.syncingKey,
                               ),
                             ],
                           ),
@@ -183,8 +175,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                   },
                 ),
               ),
-            ],
-          ),
         );
       },
     );
@@ -474,10 +464,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                     subscription.id,
                                   );
                                 },
-                                onRemove: () => _confirmRemoveSubscription(
-                                  sheetContext,
-                                  subscription,
-                                ),
+                                onRemove: subscription.url.startsWith(
+                                  SumiController.keySubscriptionUrlPrefix,
+                                )
+                                    ? null
+                                    : () => _confirmRemoveSubscription(
+                                          sheetContext,
+                                          subscription,
+                                        ),
                               ),
                               const SizedBox(height: 10),
                             ],
@@ -934,6 +928,8 @@ class _BestServers extends StatelessWidget {
     required this.selectedServerId,
     required this.onSelect,
     required this.onEmptyTap,
+    required this.emptyLabel,
+    required this.emptyBusy,
   });
 
   final double scale;
@@ -941,6 +937,8 @@ class _BestServers extends StatelessWidget {
   final String? selectedServerId;
   final Future<bool> Function(String id) onSelect;
   final VoidCallback onEmptyTap;
+  final String emptyLabel;
+  final bool emptyBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -992,13 +990,24 @@ class _BestServers extends StatelessWidget {
         ),
         SizedBox(height: 19 * scale),
         if (choices.isEmpty)
-          TextButton(
-            onPressed: onEmptyTap,
-            child: const Text(
-              'Добавить подписку',
-              style: TextStyle(color: SumiColors.primary),
-            ),
-          )
+          emptyBusy
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    emptyLabel,
+                    style: const TextStyle(
+                      color: SumiColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                )
+              : TextButton(
+                  onPressed: onEmptyTap,
+                  child: Text(
+                    emptyLabel,
+                    style: const TextStyle(color: SumiColors.primaryGlow),
+                  ),
+                )
         else
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1106,7 +1115,7 @@ class _SubscriptionCard extends StatelessWidget {
   final bool enabled;
   final bool refreshEnabled;
   final Future<void> Function() onRefresh;
-  final VoidCallback onRemove;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -1157,16 +1166,17 @@ class _SubscriptionCard extends StatelessWidget {
                   size: 21,
                 ),
               ),
-              IconButton(
-                tooltip: 'Удалить подписку',
-                visualDensity: VisualDensity.compact,
-                onPressed: enabled ? onRemove : null,
-                icon: const Icon(
-                  Icons.more_horiz_rounded,
-                  color: SumiColors.textSecondary,
-                  size: 22,
+              if (onRemove != null)
+                IconButton(
+                  tooltip: 'Удалить подписку',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: enabled ? onRemove : null,
+                  icon: const Icon(
+                    Icons.more_horiz_rounded,
+                    color: SumiColors.textSecondary,
+                    size: 22,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -1509,10 +1519,17 @@ class _SheetHandle extends StatelessWidget {
 }
 
 class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message, required this.onDismiss});
+  const _ErrorBanner({
+    required this.message,
+    required this.onDismiss,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
   final VoidCallback onDismiss;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1543,70 +1560,27 @@ class _ErrorBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (actionLabel != null && onAction != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: SumiColors.primaryGlow,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(
+                actionLabel!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Закрыть',
             onPressed: onDismiss,
             icon: const Icon(Icons.close, size: 17),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _InitializationFailure extends StatelessWidget {
-  const _InitializationFailure({
-    required this.message,
-    required this.onRetry,
-  });
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SumiColors.background,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SumiLogo(),
-                const SizedBox(height: 24),
-                const Text(
-                  'Не удалось запустить Sumi',
-                  style: TextStyle(
-                    color: SumiColors.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: SumiColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: onRetry,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: SumiColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Повторить'),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -2106,206 +2080,6 @@ class _PowerIcePainter extends CustomPainter {
   bool shouldRepaint(covariant _PowerIcePainter oldDelegate) => false;
 }
 
-class _WinterBackgroundPainter extends CustomPainter {
-  const _WinterBackgroundPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 576;
-    final shurikenCenters = [
-      Offset(size.width * 0.21, size.height * 0.34),
-      Offset(size.width * 0.91, size.height * 0.50),
-      Offset(size.width * 0.07, size.height * 0.57),
-      Offset(size.width * 0.78, size.height * 0.68),
-      Offset(size.width * 0.22, size.height * 0.79),
-    ];
-    for (var i = 0; i < shurikenCenters.length; i++) {
-      _drawShuriken(
-        canvas,
-        shurikenCenters[i],
-        size.width * (i == 1 ? 0.09 : 0.075),
-        i.isEven ? 0.56 : -0.38,
-      );
-    }
-
-    final snowflakes = [
-      Offset(size.width * 0.11, size.height * 0.31),
-      Offset(size.width * 0.67, size.height * 0.30),
-      Offset(size.width * 0.94, size.height * 0.41),
-      Offset(size.width * 0.12, size.height * 0.65),
-      Offset(size.width * 0.86, size.height * 0.74),
-      Offset(size.width * 0.53, size.height * 0.76),
-      Offset(size.width * 0.36, size.height * 0.44),
-    ];
-    for (var index = 0; index < snowflakes.length; index++) {
-      _drawSnowflake(
-        canvas,
-        snowflakes[index],
-        (index.isEven ? 7 : 4.5) * scale,
-        Colors.white.withValues(alpha: index.isEven ? 0.22 : 0.13),
-      );
-    }
-
-    final dots = [
-      Offset(size.width * 0.09, size.height * 0.40),
-      Offset(size.width * 0.84, size.height * 0.31),
-      Offset(size.width * 0.50, size.height * 0.25),
-      Offset(size.width * 0.21, size.height * 0.72),
-      Offset(size.width * 0.91, size.height * 0.60),
-    ];
-    for (final point in dots) {
-      canvas.drawCircle(
-        point,
-        1.5 * scale,
-        Paint()..color = Colors.white.withValues(alpha: 0.24),
-      );
-    }
-  }
-
-  void _drawShuriken(Canvas canvas, Offset center, double radius, double angle) {
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle);
-    final path = Path()
-      ..moveTo(0, -radius)
-      ..lineTo(radius * 0.32, -radius * 0.28)
-      ..lineTo(radius, -radius * 0.12)
-      ..lineTo(radius * 0.34, radius * 0.30)
-      ..lineTo(0, radius)
-      ..lineTo(-radius * 0.34, radius * 0.30)
-      ..lineTo(-radius, radius * 0.12)
-      ..lineTo(-radius * 0.32, -radius * 0.28)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()..color = const Color(0xFF242033).withValues(alpha: 0.52),
-    );
-    canvas.drawCircle(
-      Offset.zero,
-      radius * 0.16,
-      Paint()..color = SumiColors.background,
-    );
-    canvas.restore();
-  }
-
-  void _drawSnowflake(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-  ) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.45 * (radius / 7)
-      ..strokeCap = StrokeCap.round;
-    for (var index = 0; index < 3; index++) {
-      final angle = math.pi * index / 3;
-      final delta = Offset(math.cos(angle), math.sin(angle)) * radius;
-      canvas.drawLine(center - delta, center + delta, paint);
-      final endA = center + delta;
-      final branchA = delta * -0.22;
-      final normal = Offset(-delta.dy, delta.dx) * 0.18;
-      canvas.drawLine(endA, endA + branchA + normal, paint);
-      canvas.drawLine(endA, endA + branchA - normal, paint);
-      final endB = center - delta;
-      canvas.drawLine(endB, endB - branchA + normal, paint);
-      canvas.drawLine(endB, endB - branchA - normal, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _WinterBackgroundPainter oldDelegate) => false;
-}
-
-class _SnowBottomPainter extends CustomPainter {
-  const _SnowBottomPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 576;
-    final top = size.height - 36 * scale;
-    final path = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, top + 8 * scale)
-      ..cubicTo(
-        size.width * 0.12,
-        top - 8 * scale,
-        size.width * 0.20,
-        top + 15 * scale,
-        size.width * 0.34,
-        top + 4 * scale,
-      )
-      ..cubicTo(
-        size.width * 0.50,
-        top - 7 * scale,
-        size.width * 0.65,
-        top + 13 * scale,
-        size.width * 0.77,
-        top + 1 * scale,
-      )
-      ..cubicTo(
-        size.width * 0.88,
-        top - 7 * scale,
-        size.width * 0.93,
-        top + 8 * scale,
-        size.width,
-        top - 1 * scale,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFFCAC5F4),
-            Color(0xFFF3F0FF),
-            Color(0xFFB3A7E5),
-          ],
-        ).createShader(
-          Rect.fromLTWH(0, top - 10 * scale, size.width, 46 * scale),
-        ),
-    );
-    final highlight = Path()
-      ..moveTo(0, top + 8 * scale)
-      ..cubicTo(
-        size.width * 0.12,
-        top - 8 * scale,
-        size.width * 0.20,
-        top + 15 * scale,
-        size.width * 0.34,
-        top + 4 * scale,
-      )
-      ..cubicTo(
-        size.width * 0.50,
-        top - 7 * scale,
-        size.width * 0.65,
-        top + 13 * scale,
-        size.width * 0.77,
-        top + 1 * scale,
-      )
-      ..cubicTo(
-        size.width * 0.88,
-        top - 7 * scale,
-        size.width * 0.93,
-        top + 8 * scale,
-        size.width,
-        top - 1 * scale,
-      );
-    canvas.drawPath(
-      highlight,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.78)
-        ..strokeWidth = 2 * scale
-        ..style = PaintingStyle.stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SnowBottomPainter oldDelegate) => false;
-}
 String _formatServerAddress(SumiServer server) {
   final host = server.host.contains(':') ? '[${server.host}]' : server.host;
   return '$host:${server.port}';

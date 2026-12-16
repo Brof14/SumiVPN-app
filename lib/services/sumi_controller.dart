@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,8 @@ import '../models/sumi_server.dart';
 import '../models/sumi_subscription.dart';
 import 'singbox_config_builder.dart';
 import 'subscription_response_parser.dart';
+import 'sumi_access_key.dart';
+import 'sumi_account_client.dart';
 import 'vless_uri_parser.dart';
 
 class SumiController extends ChangeNotifier {
@@ -22,6 +25,15 @@ class SumiController extends ChangeNotifier {
   static const _subscriptionsKey = 'sumi.subscriptions.v1';
   static const _selectedServerKey = 'sumi.selected_server.v1';
   static const _dnsKey = 'sumi.dns.v1';
+  static const _accessKeyKey = 'sumi.access_key.v1';
+  static const _accountExpiresKey = 'sumi.account_expires.v1';
+  static const _snowEnabledKey = 'sumi.snow_enabled.v1';
+  static const _killSwitchKey = 'sumi.kill_switch.v1';
+  static const _splitTunnelKey = 'sumi.split_tunnel.v1';
+  static const _splitPackagesKey = 'sumi.split_packages.v1';
+  static const _hardwareIdKey = 'sumi.hwid.v1';
+  static const String keySubscriptionId = 'sumi-key';
+  static const String keySubscriptionUrlPrefix = 'key://';
   static const _maxSavedServers = 256;
   static const _maxSubscriptionBytes = 16 * 1024 * 1024;
 
@@ -36,6 +48,15 @@ class SumiController extends ChangeNotifier {
   List<SumiSubscription> _subscriptions = [];
   String? _selectedServerId;
   SumiDns _dns = SumiDns.cloudflare;
+  String _accessKey = '';
+  String _hardwareId = '';
+  DateTime? _accountExpiresAt;
+  bool _snowEnabled = true;
+  bool _killSwitch = false;
+  bool _splitTunnelEnabled = false;
+  List<String> _splitTunnelPackages = const [];
+  bool _syncingKey = false;
+  String? _keySyncError;
   ServiceState _serviceState = ServiceState.stopped;
   TrafficStats _trafficStats = TrafficStats.zero;
   DateTime? _connectedAt;
@@ -51,9 +72,24 @@ class SumiController extends ChangeNotifier {
   List<SumiServer> get servers => List.unmodifiable(_servers);
   List<SumiSubscription> get subscriptions => List.unmodifiable(_subscriptions);
   SumiDns get dns => _dns;
+  String get accessKey => _accessKey;
+  bool get hasAccessKey => _accessKey.isNotEmpty;
+  DateTime? get accessExpiresAt {
+    if (_accountExpiresAt != null) return _accountExpiresAt;
+    for (final subscription in _subscriptions) {
+      if (subscription.id == keySubscriptionId) return subscription.expiresAt;
+    }
+    return null;
+  }
+  bool get snowEnabled => _snowEnabled;
+  bool get killSwitch => _killSwitch;
+  bool get splitTunnelEnabled => _splitTunnelEnabled;
+  List<String> get splitTunnelPackages => List.unmodifiable(_splitTunnelPackages);
+  bool get syncingKey => _syncingKey;
+  String? get keySyncError => _keySyncError;
   String get profileUuid => selectedServer?.protocol == 'vless'
       ? selectedServer!.uuid
-      : '';
+      : _accessKey;
   ServiceState get serviceState => _serviceState;
   TrafficStats get trafficStats => _trafficStats;
   String get coreVersion => _coreVersion;
@@ -151,6 +187,34 @@ class SumiController extends ChangeNotifier {
         );
       }
       _dns = SumiDnsDetails.fromName(await _storage.read(key: _dnsKey));
+      _accessKey = SumiAccessKey.normalize(
+        await _storage.read(key: _accessKeyKey) ?? '',
+      );
+      if (!SumiAccessKey.isValid(_accessKey)) _accessKey = '';
+      _accountExpiresAt =
+          DateTime.tryParse(await _storage.read(key: _accountExpiresKey) ?? '')
+              ?.toUtc();
+      _snowEnabled = (await _storage.read(key: _snowEnabledKey)) != 'false';
+      _killSwitch = (await _storage.read(key: _killSwitchKey)) == 'true';
+      _splitTunnelEnabled =
+          (await _storage.read(key: _splitTunnelKey)) == 'true';
+      final storedPackages = await _storage.read(key: _splitPackagesKey);
+      if (storedPackages != null && storedPackages.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(storedPackages) as List<dynamic>;
+          _splitTunnelPackages = decoded
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList();
+        } catch (_) {
+          _splitTunnelPackages = const [];
+        }
+      }
+      _hardwareId = await _storage.read(key: _hardwareIdKey) ?? '';
+      if (_hardwareId.isEmpty) {
+        _hardwareId = _generateUuidV4();
+        await _storage.write(key: _hardwareIdKey, value: _hardwareId);
+      }
 
       await _client.initialize();
       try {
@@ -187,8 +251,263 @@ class SumiController extends ChangeNotifier {
     } finally {
       _initializing = false;
       notifyListeners();
-      unawaited(refreshDueSubscriptions());
+      if (_accessKey.isNotEmpty && _servers.isEmpty) {
+        unawaited(syncKeyServers());
+      } else {
+        unawaited(refreshDueSubscriptions());
+      }
     }
+  }
+
+  /// Validates and stores a UUID access key, then loads servers for it in the
+  /// background. The key screen switches to the home screen immediately.
+  Future<void> activateAccessKey(String raw) async {
+    final key = SumiAccessKey.normalize(raw);
+    if (!SumiAccessKey.isValid(key)) {
+      throw const VlessParseException(
+        'Ключ должен быть в формате UUID. Пример: '
+        'b831381d-6324-4d53-ad4f-8cda48b30811.',
+      );
+    }
+    if (connected) await _client.disconnect();
+    final changed = key != _accessKey;
+    await _storage.write(key: _accessKeyKey, value: key);
+    _accessKey = key;
+    _keySyncError = null;
+    _lastError = null;
+    if (changed) {
+      _accountExpiresAt = null;
+      await _storage.delete(key: _accountExpiresKey);
+      final nextServers = _servers
+          .where((server) => server.subscriptionId != keySubscriptionId)
+          .toList();
+      final nextSubscriptions = _subscriptions
+          .where((subscription) => subscription.id != keySubscriptionId)
+          .toList();
+      var nextSelected = _selectedServerId;
+      if (!nextServers.any((server) => server.id == nextSelected)) {
+        nextSelected = nextServers.isEmpty ? null : nextServers.first.id;
+      }
+      await _persistAll(
+        nextServers: nextServers,
+        nextSubscriptions: nextSubscriptions,
+        selectedServerId: nextSelected,
+      );
+      _servers = nextServers;
+      _subscriptions = nextSubscriptions;
+      _selectedServerId = nextSelected;
+    }
+    notifyListeners();
+    unawaited(syncKeyServers());
+  }
+
+  /// Fetches servers and subscription metadata for the stored access key.
+  Future<bool> syncKeyServers() async {
+    if (_accessKey.isEmpty || _syncingKey) return false;
+    if (_busy || transitioning || connected) return false;
+    _syncingKey = true;
+    _keySyncError = null;
+    notifyListeners();
+    try {
+      final client = SumiAccountClient(hwid: _hardwareId);
+      final snapshot = await client.fetch(_accessKey);
+      await _saveKeySnapshot(snapshot);
+      _lastError = null;
+      return true;
+    } catch (error) {
+      _keySyncError = _friendlyError(error);
+      return false;
+    } finally {
+      _syncingKey = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _saveKeySnapshot(SumiAccountSnapshot snapshot) async {
+    SumiSubscription? previous;
+    for (final item in _subscriptions) {
+      if (item.id == keySubscriptionId) {
+        previous = item;
+        break;
+      }
+    }
+    final imported = snapshot.servers
+        .map(
+          (server) => server.copyWith(
+            id: '${server.id}::key',
+            subscriptionId: keySubscriptionId,
+          ),
+        )
+        .toList();
+    if (imported.isEmpty) return;
+
+    final otherServers = _servers
+        .where((server) => server.subscriptionId != keySubscriptionId)
+        .toList();
+    var nextServers = [...otherServers, ...imported];
+    if (nextServers.length > _maxSavedServers) {
+      nextServers = nextServers.sublist(nextServers.length - _maxSavedServers);
+    }
+    final selectedStillExists =
+        nextServers.any((server) => server.id == _selectedServerId);
+    final nextSelectedServerId =
+        selectedStillExists ? _selectedServerId : imported.first.id;
+
+    final now = DateTime.now().toUtc();
+    final totalBytes = snapshot.totalBytes ?? 0;
+    final hasUserInfo = totalBytes > 0 ||
+        (snapshot.uploadBytes ?? 0) > 0 ||
+        (snapshot.downloadBytes ?? 0) > 0 ||
+        snapshot.expiresAt != null;
+    final nextSubscription = SumiSubscription(
+      id: keySubscriptionId,
+      url: '$keySubscriptionUrlPrefix$_accessKey',
+      title: snapshot.title ?? previous?.title ?? 'SumiVPN',
+      serverIds: imported.map((server) => server.id).toList(),
+      updatedAt: now,
+      uploadBytes: snapshot.uploadBytes ?? previous?.uploadBytes ?? 0,
+      downloadBytes: snapshot.downloadBytes ?? previous?.downloadBytes ?? 0,
+      totalBytes: totalBytes > 0 ? totalBytes : previous?.totalBytes ?? 0,
+      hasUserInfo: hasUserInfo || (previous?.hasUserInfo ?? false),
+      expiresAt: snapshot.expiresAt ?? previous?.expiresAt,
+      updateIntervalHours: 6,
+      webPageUrl: previous?.webPageUrl ?? 'https://t.me/sumivpnbot',
+      supportUrl: previous?.supportUrl ?? 'https://t.me/sumisupport',
+      announcement: snapshot.announcement ?? previous?.announcement,
+      announcementButtonText: previous?.announcementButtonText,
+      announcementButtonUrl: previous?.announcementButtonUrl,
+      expireNotificationsEnabled: previous?.expireNotificationsEnabled ?? true,
+      renewUrl: previous?.renewUrl,
+    );
+    final nextSubscriptions = [
+      ..._subscriptions.where(
+        (subscription) => subscription.id != keySubscriptionId,
+      ),
+      nextSubscription,
+    ];
+    await _persistAll(
+      nextServers: nextServers,
+      nextSubscriptions: nextSubscriptions,
+      selectedServerId: nextSelectedServerId,
+    );
+    _servers = nextServers;
+    _subscriptions = nextSubscriptions;
+    _selectedServerId = nextSelectedServerId;
+    final expiry = snapshot.expiresAt ?? previous?.expiresAt;
+    _accountExpiresAt = expiry;
+    if (expiry != null) {
+      await _storage.write(
+        key: _accountExpiresKey,
+        value: expiry.toUtc().toIso8601String(),
+      );
+    }
+  }
+
+  /// Re-fetches the key subscription and replaces its servers.
+  Future<void> resyncAccessKey() async {
+    if (connected) {
+      _keySyncError = 'Отключите VPN, чтобы обновить серверы.';
+      notifyListeners();
+      return;
+    }
+    await syncKeyServers();
+  }
+
+  /// Signs out: disconnects VPN and removes the key and its servers.
+  Future<void> signOut() async {
+    if (_busy || transitioning) return;
+    _busy = true;
+    notifyListeners();
+    try {
+      if (connected) {
+        try {
+          await _client.disconnect();
+        } catch (_) {
+          // Continue clearing local data even if the core failed to stop.
+        }
+      }
+      await _storage.delete(key: _accessKeyKey);
+      await _storage.delete(key: _accountExpiresKey);
+      await _persistAll(
+        nextServers: const [],
+        nextSubscriptions: const [],
+        selectedServerId: null,
+      );
+      _accessKey = '';
+      _accountExpiresAt = null;
+      _servers = [];
+      _subscriptions = [];
+      _selectedServerId = null;
+      _lastError = null;
+      _keySyncError = null;
+    } catch (error) {
+      _lastError = _friendlyError(error);
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setSnowEnabled(bool value) async {
+    if (_snowEnabled == value) return;
+    _snowEnabled = value;
+    notifyListeners();
+    try {
+      await _storage.write(key: _snowEnabledKey, value: value ? 'true' : 'false');
+    } catch (_) {
+      // Keep the in-memory preference even if storage is unavailable.
+    }
+  }
+
+  Future<void> setKillSwitch(bool value) async {
+    if (_killSwitch == value) return;
+    _killSwitch = value;
+    notifyListeners();
+    try {
+      await _storage.write(key: _killSwitchKey, value: value ? 'true' : 'false');
+    } catch (_) {
+      // Keep the in-memory preference even if storage is unavailable.
+    }
+  }
+
+  Future<void> setSplitTunnelEnabled(bool value) async {
+    if (_splitTunnelEnabled == value) return;
+    _splitTunnelEnabled = value;
+    notifyListeners();
+    try {
+      await _storage.write(
+        key: _splitTunnelKey,
+        value: value ? 'true' : 'false',
+      );
+    } catch (_) {
+      // Keep the in-memory preference even if storage is unavailable.
+    }
+  }
+
+  Future<void> setSplitTunnelPackages(List<String> packages) async {
+    final next = List<String>.from(packages)..sort();
+    _splitTunnelPackages = next;
+    notifyListeners();
+    try {
+      await _storage.write(
+        key: _splitPackagesKey,
+        value: jsonEncode(next),
+      );
+    } catch (_) {
+      // Keep the in-memory preference even if storage is unavailable.
+    }
+  }
+
+  String _generateUuidV4() {
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int start, int end) => bytes
+        .sublist(start, end)
+        .map((value) => value.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
   }
 
   /// Accepts a raw VLESS share link or a normal HTTPS subscription URL.
@@ -524,6 +843,9 @@ class SumiController extends ChangeNotifier {
     if (index < 0) return false;
 
     final previous = _subscriptions[index];
+    if (previous.url.startsWith(keySubscriptionUrlPrefix)) {
+      return syncKeyServers();
+    }
     _busy = true;
     _lastError = null;
     notifyListeners();
@@ -575,6 +897,7 @@ class SumiController extends ChangeNotifier {
 
   Future<bool> removeSubscription(String id) async {
     if (_busy || transitioning) return false;
+    if (id == keySubscriptionId) return false;
     if (!_subscriptions.any((item) => item.id == id)) return false;
 
     _busy = true;
@@ -734,12 +1057,19 @@ class SumiController extends ChangeNotifier {
         // is not available on the current Android version.
       }
 
+      final excludedApps = List<String>.from(_splitTunnelPackages);
       await _client.connect(
         SessionOptions(
           config: config,
           networkMode: NetworkMode.vpn,
           allowBypass: false,
-          killSwitch: false,
+          killSwitch: _killSwitch,
+          perAppProxy: _splitTunnelEnabled && excludedApps.isNotEmpty
+              ? PerAppProxyOptions(
+                  mode: PerAppProxyMode.exclude,
+                  packages: excludedApps,
+                )
+              : null,
           notification: const NotificationConfig(
             title: 'Sumi VPN',
             channelName: 'Sumi VPN',
@@ -759,6 +1089,7 @@ class SumiController extends ChangeNotifier {
 
   void clearError() {
     _lastError = null;
+    _keySyncError = null;
     notifyListeners();
   }
 
@@ -789,6 +1120,7 @@ class SumiController extends ChangeNotifier {
 
   String _friendlyError(Object error) {
     if (error is VlessParseException) return error.message;
+    if (error is SumiAccountException) return error.message;
     final value = error.toString();
     if (value.contains('TimeoutException')) {
       return 'Превышено время ожидания. Проверьте подключение к интернету.';
