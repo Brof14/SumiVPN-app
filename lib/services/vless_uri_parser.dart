@@ -21,7 +21,7 @@ class VlessUriParser {
   static const int _maxServers = 64;
   static const Set<String> _supportedProtocols = {
     'vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'hy2', 'tuic',
-    'socks', 'socks5', 'socks5h', 'socks4',
+    'socks', 'socks5', 'socks5h', 'socks4', 'http', 'https',
   };
   static const Set<String> _supportedTransports = {
     'tcp', 'ws', 'grpc', 'http', 'h2', 'httpupgrade', 'quic',
