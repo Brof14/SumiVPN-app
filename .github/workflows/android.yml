@@ -376,6 +376,10 @@ jobs:
           )
           PY
           test -s "$RUNNER_TEMP/sumi-signing.properties"
+          if ! keytool -list -keystore "$RUNNER_TEMP/sumi-release.jks" -storepass "$SUMI_KEYSTORE_PASSWORD" -alias "$SUMI_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error title=Release keystore check failed::Cannot read the release key alias with the provided keystore password."
+            exit 1
+          fi
           echo "SUMI_KEYSTORE_PATH=$RUNNER_TEMP/sumi-release.jks" >> "$GITHUB_ENV"
           echo "SUMI_SIGNING_PROPERTIES=$RUNNER_TEMP/sumi-signing.properties" >> "$GITHUB_ENV"
 
@@ -391,17 +395,46 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
       - name: Build signed ARM APKs
+        id: build_release
         env:
           SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
+          SUMI_REQUIRE_RELEASE_SIGNING: "1"
         run: |
           export SUMI_KEY_PASSWORD="${SUMI_KEY_PASSWORD:-$SUMI_KEYSTORE_PASSWORD}"
+          python3 - <<'PY'
+          import os
+          for name in [
+              "SUMI_SIGNING_PROPERTIES",
+              "SUMI_KEYSTORE_PATH",
+              "SUMI_KEYSTORE_PASSWORD",
+              "SUMI_KEY_ALIAS",
+              "SUMI_KEY_PASSWORD",
+          ]:
+              value = os.environ.get(name, "")
+              print(f"{name}: {'set' if value.strip() else 'empty'} ({len(value)} chars)")
+          PY
           cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
           flutter pub get --enforce-lockfile
           bash tool/patch_flutter_singbox_android.sh "$PWD"
           bash tool/install_stable_singbox_aar.sh "$RUNNER_TEMP/sumi-singbox"
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$VERSION" --build-number "$VERSION_CODE" --dart-define=APP_VERSION="$VERSION"
+
+      - name: Show release signing report
+        if: steps.build_release.outcome == 'success'
+        run: |
+          cd android
+          ./gradlew :app:signingReport --console=plain
+
+      - name: Upload release APKs for diagnostics
+        if: failure() && steps.build_release.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sumi-release-apks-diagnostic
+          path: build/app/outputs/flutter-apk/*release.apk
+          retention-days: 1
+          if-no-files-found: warn
 
       - name: Verify APK signatures
         run: |

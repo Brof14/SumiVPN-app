@@ -1,7 +1,7 @@
 name: sumi_vpn
 description: SumiVPN — лёгкий Android VPN-клиент на sing-box с зимним дизайном и входом по UUID-ключу.
 publish_to: 'none'
-version: 1.9.10+2338
+version: 1.9.11+2339
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

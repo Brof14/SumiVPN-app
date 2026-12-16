@@ -17,6 +17,9 @@ def releaseSigningValues = [
 ]
 def missingReleaseSigning = releaseSigningValues.findAll { key, value -> !value?.trim() }.keySet()
 def hasReleaseSigning = missingReleaseSigning.isEmpty()
+if (System.getenv("SUMI_REQUIRE_RELEASE_SIGNING") == "1" && !hasReleaseSigning) {
+    throw new GradleException("Release signing is required but missing: ${missingReleaseSigning.join(', ')}")
+}
 if (!hasReleaseSigning) {
     logger.lifecycle("SumiVPN release signing disabled (missing: ${missingReleaseSigning.join(', ')})")
 }
