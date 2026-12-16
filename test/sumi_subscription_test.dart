@@ -80,6 +80,7 @@ void main() {
     });
 
     expect(restored.subscriptionId, isNull);
+    expect(restored.protocol, 'vless');
     expect(restored.name, 'Finland');
   });
 }
