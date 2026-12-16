@@ -8,6 +8,9 @@ class ParsedSubscriptionDocument {
     required this.title,
     required this.hasTitleMetadata,
     required this.hasUpdateIntervalDirective,
+    required this.hasExpiryDirective,
+    required this.hasWebPageUrlDirective,
+    required this.hasSupportUrlDirective,
     required this.uploadBytes,
     required this.downloadBytes,
     required this.totalBytes,
@@ -31,6 +34,9 @@ class ParsedSubscriptionDocument {
   final String title;
   final bool hasTitleMetadata;
   final bool hasUpdateIntervalDirective;
+  final bool hasExpiryDirective;
+  final bool hasWebPageUrlDirective;
+  final bool hasSupportUrlDirective;
   final int uploadBytes;
   final int downloadBytes;
   final int totalBytes;
@@ -67,12 +73,12 @@ class ParsedSubscriptionDocument {
           hasUserInfo ? downloadBytes : previous?.downloadBytes ?? 0,
       totalBytes: hasUserInfo ? totalBytes : previous?.totalBytes ?? 0,
       hasUserInfo: hasUserInfo || (previous?.hasUserInfo ?? false),
-      expiresAt: hasUserInfo ? expiresAt : previous?.expiresAt,
+      expiresAt: hasExpiryDirective ? expiresAt : previous?.expiresAt,
       updateIntervalHours: hasUpdateIntervalDirective
           ? updateIntervalHours
           : previous?.updateIntervalHours ?? updateIntervalHours,
-      webPageUrl: webPageUrl ?? previous?.webPageUrl,
-      supportUrl: supportUrl ?? previous?.supportUrl,
+      webPageUrl: hasWebPageUrlDirective ? webPageUrl : previous?.webPageUrl,
+      supportUrl: hasSupportUrlDirective ? supportUrl : previous?.supportUrl,
       announcement: hasAnnouncementDirective ? announcement : previous?.announcement,
       announcementButtonText: hasAnnouncementButtonDirective
           ? announcementButtonText
@@ -164,12 +170,20 @@ class SubscriptionResponseParser {
         normalizedHeaders.containsKey('profile-title') ||
         directives.containsKey('profile-title') ||
         normalizedHeaders.containsKey('content-disposition');
+    final hasExpiryDirective = usageValue.isNotEmpty &&
+        _parseUserInfo(usageValue).containsKey('expire');
+    final hasWebPageUrlDirective =
+        normalizedHeaders.containsKey('profile-web-page-url') ||
+        directives.containsKey('profile-web-page-url');
+    final hasSupportUrlDirective =
+        normalizedHeaders.containsKey('support-url') ||
+        directives.containsKey('support-url');
     final hasUpdateIntervalDirective =
         normalizedHeaders.containsKey('profile-update-interval') ||
         directives.containsKey('profile-update-interval');
     final titleValue = _optionalText(
           _decodeMetadataValue(value('profile-title')),
-          maxLength: 25,
+          maxLength: 128,
         ) ??
         '';
     final usageValue = value('subscription-userinfo');
@@ -192,6 +206,9 @@ class SubscriptionResponseParser {
               sourceUrl.host,
       hasTitleMetadata: hasTitleMetadata,
       hasUpdateIntervalDirective: hasUpdateIntervalDirective,
+      hasExpiryDirective: hasExpiryDirective,
+      hasWebPageUrlDirective: hasWebPageUrlDirective,
+      hasSupportUrlDirective: hasSupportUrlDirective,
       uploadBytes: usage['upload'] ?? 0,
       downloadBytes: usage['download'] ?? 0,
       totalBytes: usage['total'] ?? 0,
@@ -202,7 +219,7 @@ class SubscriptionResponseParser {
       supportUrl: _optionalUrl(value('support-url')),
       announcement: _parseAnnouncement(
         hasSubInfoText ? value('sub-info-text') : value('announce'),
-        maxLength: 200,
+        maxLength: hasSubInfoText ? 200 : 2048,
       ),
       announcementButtonText: _parseAnnouncement(
         value('sub-info-button-text'),
@@ -223,7 +240,7 @@ class SubscriptionResponseParser {
     final text = source.trim();
     if (text.isEmpty ||
         RegExp(
-          r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg)://|#(?:profile-title|subscription-userinfo):',
+          r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks5?|socks4)://|#(?:profile-title|subscription-userinfo|announce):',
           caseSensitive: false,
         ).hasMatch(text)) {
       return text;
