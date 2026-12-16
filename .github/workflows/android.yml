@@ -361,15 +361,20 @@ jobs:
           import os
           from pathlib import Path
 
-          key_password = os.environ.get("SUMI_KEY_PASSWORD") or os.environ["SUMI_KEYSTORE_PASSWORD"]
+          store_password = os.environ["SUMI_KEYSTORE_PASSWORD"]
+          raw_key_password = os.environ.get("SUMI_KEY_PASSWORD", "")
+          key_password = raw_key_password if raw_key_password.strip() else store_password
+          key_alias = os.environ["SUMI_KEY_ALIAS"].strip()
+          if not (store_password.strip() and key_password.strip() and key_alias):
+              raise SystemExit("Release signing secrets must not be blank")
           def escape(value):
               return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
           properties = Path(os.environ["RUNNER_TEMP"]) / "sumi-signing.properties"
           properties.write_text(
               "".join([
                   f"storeFile={escape(os.environ['RUNNER_TEMP'] + '/sumi-release.jks')}\n",
-                  f"storePassword={escape(os.environ['SUMI_KEYSTORE_PASSWORD'])}\n",
-                  f"keyAlias={escape(os.environ['SUMI_KEY_ALIAS'])}\n",
+                  f"storePassword={escape(store_password)}\n",
+                  f"keyAlias={escape(key_alias)}\n",
                   f"keyPassword={escape(key_password)}\n",
               ]),
               encoding="utf-8",
@@ -402,7 +407,9 @@ jobs:
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
           SUMI_REQUIRE_RELEASE_SIGNING: "1"
         run: |
-          export SUMI_KEY_PASSWORD="${SUMI_KEY_PASSWORD:-$SUMI_KEYSTORE_PASSWORD}"
+          if [ -z "${SUMI_KEY_PASSWORD//[[:space:]]/}" ]; then
+            export SUMI_KEY_PASSWORD="$SUMI_KEYSTORE_PASSWORD"
+          fi
           python3 - <<'PY'
           import os
           for name in [
