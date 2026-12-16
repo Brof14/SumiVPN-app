@@ -325,7 +325,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
               ),
               const SizedBox(height: 8),
               const Text(
-                'Вставьте HTTPS-ссылку от VPN-провайдера. Sumi загрузит серверы и данные тарифа автоматически.',
+                'Вставьте HTTPS-ссылку подписки или отдельную ссылку сервера. Для подписки Sumi загрузит список серверов и данные тарифа.',
                 style: TextStyle(
                   color: SumiColors.textSecondary,
                   height: 1.45,
@@ -345,7 +345,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                   fontSize: 13,
                 ),
                 decoration: const InputDecoration(
-                  hintText: 'https://provider.example/subscription/…',
+                  hintText: 'https://provider.example/sub/… или vless://…',
                   alignLabelWithHint: true,
                 ),
               ),
