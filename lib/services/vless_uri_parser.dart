@@ -371,7 +371,13 @@ class VlessUriParser {
       throw const VlessParseException('В HTTP proxy-ссылке отсутствует адрес сервера.');
     }
     final host = _validateHost(uri.host, 'HTTP proxy');
-    final port = _readPort(uri, 'HTTP proxy');
+    // Dart canonicalizes explicit default ports (http:80 / https:443)
+    // and may report hasPort == false. Retain the protocol default here.
+    final port = uri.hasPort
+        ? _readPort(uri, 'HTTP proxy')
+        : scheme == 'https'
+            ? 443
+            : 80;
     final parameters = _normalizedQuery(uri)
       ..['security'] = scheme == 'https' ? 'tls' : 'none';
     if (uri.userInfo.isNotEmpty) {
