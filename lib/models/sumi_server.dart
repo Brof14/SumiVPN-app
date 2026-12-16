@@ -80,11 +80,11 @@ extension SumiDnsDetails on SumiDns {
   String get label {
     switch (this) {
       case SumiDns.cloudflare:
-        return 'Cloudflare · 1.1.1.1';
+        return 'Cloudflare (1.1.1.1)';
       case SumiDns.google:
-        return 'Google · 8.8.8.8';
+        return 'Google (8.8.8.8)';
       case SumiDns.adguard:
-        return 'AdGuard · 94.140.14.14';
+        return 'AdGuard (94.140.14.14)';
     }
   }
 

@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sumi_vpn/services/sumi_access_key.dart';
+
+void main() {
+  group('SumiAccessKey', () {
+    const key = 'b831381d-6324-4d53-ad4f-8cda48b30811';
+
+    test('normalizes spaces and upper case', () {
+      expect(
+        SumiAccessKey.normalize('  B831381D-6324-4D53-AD4F-8CDA48B30811 \n'),
+        key,
+      );
+      expect(
+        SumiAccessKey.normalize('b831381d - 6324 - 4d53 - ad4f - 8cda48b30811'),
+        key,
+      );
+    });
+
+    test('accepts only UUID keys', () {
+      expect(SumiAccessKey.isValid(key), isTrue);
+      expect(SumiAccessKey.isValid('B831381D-6324-4D53-AD4F-8CDA48B30811'), isTrue);
+      expect(SumiAccessKey.isValid(''), isFalse);
+      expect(SumiAccessKey.isValid('not-a-key'), isFalse);
+      expect(SumiAccessKey.isValid('b831381d-6324-4d53-ad4f-8cda48b3081'), isFalse);
+      expect(SumiAccessKey.isValid('g831381d-6324-4d53-ad4f-8cda48b30811'), isFalse);
+      expect(
+        SumiAccessKey.isValid('vless://b831381d-6324-4d53-ad4f-8cda48b30811@host'),
+        isFalse,
+      );
+    });
+
+    test('masks the key for the account card', () {
+      expect(
+        SumiAccessKey.masked(key),
+        'b831381d-6324-4d53-ad4f-8cd...',
+      );
+      expect(SumiAccessKey.masked('short'), 'short');
+    });
+
+    test('formats remaining time in Russian', () {
+      final now = DateTime.utc(2026, 12, 16, 10);
+      expect(
+        SumiAccessKey.formatRemaining(
+          now.add(const Duration(days: 3, hours: 7)),
+          now: now,
+        ),
+        'Осталось 3 дня 7 часов',
+      );
+      expect(
+        SumiAccessKey.formatRemaining(
+          now.add(const Duration(days: 1, hours: 1)),
+          now: now,
+        ),
+        'Осталось 1 день 1 час',
+      );
+      expect(
+        SumiAccessKey.formatRemaining(
+          now.add(const Duration(hours: 5)),
+          now: now,
+        ),
+        'Осталось 5 часов',
+      );
+      expect(
+        SumiAccessKey.formatRemaining(
+          now.add(const Duration(minutes: 5)),
+          now: now,
+        ),
+        'Осталось 5 минут',
+      );
+      expect(
+        SumiAccessKey.formatRemaining(
+          now.subtract(const Duration(minutes: 1)),
+          now: now,
+        ),
+        'Срок действия истёк',
+      );
+      expect(SumiAccessKey.formatRemaining(null), '');
+    });
+  });
+}
