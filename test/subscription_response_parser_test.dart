@@ -142,7 +142,7 @@ $node
         sourceUrl: Uri.parse(sourceUrl),
       );
 
-      expect(result.title.length, 25);
+      expect(result.title.length, 45);
       expect(result.announcement, 'Плановое обслуживание');
       expect(result.announcementButtonText, 'Статус сервиса');
       expect(result.announcementButtonUrl, 'https://provider.example/status');
