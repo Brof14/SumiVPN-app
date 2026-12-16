@@ -270,6 +270,14 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                         ),
                         const SizedBox(height: 6),
                         _AnnouncementText(text: item.visibleAnnouncement!),
+                        if (item.visibleAnnouncementButtonText != null &&
+                            item.visibleAnnouncementButtonUrl != null) ...[
+                          const SizedBox(height: 8),
+                          _OpenLinkChip(
+                            label: item.visibleAnnouncementButtonText!,
+                            url: item.visibleAnnouncementButtonUrl!,
+                          ),
+                        ],
                       ],
                     ),
                   ),
