@@ -261,7 +261,7 @@ class VlessUriParser {
     var uri = _parseUri(value, 'Некорректная Shadowsocks-ссылка.');
     final originalFragment = uri.fragment;
     final originalQuery = uri.hasQuery ? uri.query : null;
-    if (uri.host.isEmpty) {
+    if (uri.host.isEmpty || uri.userInfo.isEmpty || !uri.hasPort) {
       final authority = value
           .substring(value.indexOf('://') + 3)
           .split('#').first
