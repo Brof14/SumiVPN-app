@@ -34,7 +34,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
   final FocusNode _focus = FocusNode();
   String? _error;
   bool _submitting = false;
-  bool _clipboardChecked = false;
+  bool _telegramReturnPending = false;
 
   @override
   void initState() {
@@ -47,7 +47,9 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_prefillFromClipboard());
+      final fromTelegram = _telegramReturnPending;
+      _telegramReturnPending = false;
+      unawaited(_prefillFromClipboard(fromTelegram: fromTelegram));
     }
   }
 
@@ -64,14 +66,53 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (_error != null) setState(() => _error = null);
   }
 
-  Future<void> _prefillFromClipboard() async {
-    if (_clipboardChecked || !mounted) return;
-    _clipboardChecked = true;
-    if (_input.text.trim().isNotEmpty) return;
-    final text = await _readClipboardKey();
-    if (text == null || !mounted || _input.text.trim().isNotEmpty) return;
-    _input.text = text;
-    _input.selection = TextSelection.collapsed(offset: text.length);
+  Future<void> _prefillFromClipboard({bool fromTelegram = false}) async {
+    if (!mounted) return;
+    if (SumiAccessKey.isValid(_input.text)) return;
+    if (_input.text.trim().isNotEmpty && !fromTelegram) return;
+    final key = await _readClipboardKey();
+    if (!mounted) return;
+    if (key == null) {
+      if (fromTelegram) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Скопируйте ключ в боте @sumivpnbot и вернитесь в приложение.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    _input.text = key;
+    _input.selection = TextSelection.collapsed(offset: key.length);
+    setState(() => _error = null);
+    if (fromTelegram) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ключ из буфера подставлен. Нажмите «Подтвердить».'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _loginWithTelegram() async {
+    if (_submitting) return;
+    _telegramReturnPending = true;
+    setState(() => _error = null);
+    final opened = await openExternalUrl('$sumiVpnBotUrl?start=android');
+    if (opened) return;
+    _telegramReturnPending = false;
+    try {
+      await Clipboard.setData(const ClipboardData(text: sumiVpnBotUrl));
+    } catch (_) {
+      // Still show the fallback message below.
+    }
+    if (!mounted) return;
+    setState(() {
+      _error =
+          'Не удалось открыть Telegram. Ссылка на бота скопирована — откройте её вручную.';
+    });
   }
 
   Future<String?> _readClipboardKey() async {
@@ -177,7 +218,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          'Вставьте UUID-ключ, который выдал Telegram-бот @sumivpnbot.',
+                          'Вставьте UUID-ключ из Telegram-бота @sumivpnbot или войдите через Telegram.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: SumiColors.textSecondary,
@@ -219,10 +260,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                 textCapitalization: TextCapitalization.none,
                                 onSubmitted: (_) => unawaited(_submit()),
                                 inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9a-zA-Z\-\s]'),
-                                  ),
-                                  LengthLimitingTextInputFormatter(64),
+                                  LengthLimitingTextInputFormatter(256),
                                 ],
                                 style: const TextStyle(
                                   color: SumiColors.textPrimary,
@@ -343,36 +381,86 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                   ),
                           ),
                         ),
-                        const SizedBox(height: 22),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Divider(color: SumiColors.divider),
+                            ),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: const Text(
+                                'или',
+                                style: TextStyle(
+                                  color: SumiColors.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const Expanded(
+                              child: Divider(color: SumiColors.divider),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton.icon(
+                            onPressed:
+                                _submitting ? null : _loginWithTelegram,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: SumiColors.telegram,
+                              disabledBackgroundColor: SumiColors.telegram
+                                  .withValues(alpha: 0.4),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(17),
+                              ),
+                            ),
+                            icon: const Icon(Icons.send_rounded, size: 19),
+                            label: const Text(
+                              'Войти через Telegram',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Откроется @sumivpnbot. Скопируйте ключ и вернитесь — '
+                          'приложение подставит его само.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: SumiColors.textMuted,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: _openHelp,
                           style: TextButton.styleFrom(
                             foregroundColor: SumiColors.textSecondary,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
-                              vertical: 10,
+                              vertical: 8,
                             ),
                           ),
                           icon: const Icon(
                             Icons.help_outline_rounded,
-                            size: 19,
+                            size: 18,
                             color: SumiColors.primaryGlow,
                           ),
                           label: const Text(
                             'Не знаете, где взять ключ?',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ),
-                        const Text(
-                          'Откроется простая инструкция для @sumivpnbot',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: SumiColors.textMuted,
-                            fontSize: 11.5,
                           ),
                         ),
                       ],
