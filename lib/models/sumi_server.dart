@@ -7,6 +7,7 @@ class SumiServer {
     required this.port,
     required this.uuid,
     required this.parameters,
+    this.protocol = 'vless',
     this.subscriptionId,
   });
 
@@ -16,6 +17,7 @@ class SumiServer {
   final String host;
   final int port;
   final String uuid;
+  final String protocol;
   final Map<String, String> parameters;
   final String? subscriptionId;
 
@@ -24,6 +26,7 @@ class SumiServer {
 
   SumiServer copyWith({
     String? id,
+    String? protocol,
     String? subscriptionId,
     bool clearSubscriptionId = false,
   }) {
@@ -34,6 +37,7 @@ class SumiServer {
       host: host,
       port: port,
       uuid: uuid,
+      protocol: protocol ?? this.protocol,
       parameters: parameters,
       subscriptionId:
           clearSubscriptionId ? null : subscriptionId ?? this.subscriptionId,
@@ -47,6 +51,7 @@ class SumiServer {
         'host': host,
         'port': port,
         'uuid': uuid,
+        'protocol': protocol,
         'parameters': parameters,
         'subscriptionId': subscriptionId,
       };
@@ -59,7 +64,8 @@ class SumiServer {
       shareLink: json['shareLink'] as String,
       host: json['host'] as String,
       port: (json['port'] as num).toInt(),
-      uuid: json['uuid'] as String,
+      uuid: json['uuid'] as String? ?? '',
+      protocol: (json['protocol'] as String? ?? 'vless').toLowerCase(),
       parameters: rawParameters.map(
         (key, value) => MapEntry(key.toString(), value.toString()),
       ),
