@@ -239,7 +239,7 @@ class SubscriptionResponseParser {
     final text = source.trim();
     if (text.isEmpty ||
         RegExp(
-          r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks5?|socks4)://|#(?:profile-title|subscription-userinfo|announce):',
+          r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks5?|socks4|https?)://|#(?:profile-title|subscription-userinfo|announce):',
           caseSensitive: false,
         ).hasMatch(text)) {
       return text;
