@@ -166,5 +166,60 @@ void main() {
         throwsA(isA<VlessParseException>()),
       );
     });
+
+    test('parses a mixed provider subscription with supported protocols', () {
+      const vmessJson =
+          '{"v":"2","ps":"VMess node","add":"vmess.example.com","port":"443",'
+          '"id":"00000000-0000-4000-8000-000000000021","aid":"0","scy":"auto",'
+          '"net":"ws","type":"none","host":"cdn.example.com","path":"/vmess",'
+          '"tls":"tls","sni":"cdn.example.com"}';
+      final vmess = 'vmess://${base64.encode(utf8.encode(vmessJson))}';
+      final ssUserInfo = base64.encode(utf8.encode('aes-128-gcm:secret'));
+      final ss = 'ss://$ssUserInfo@ss.example.com:8388#Shadowsocks';
+      final legacySs = 'ss://${base64.encode(utf8.encode('aes-128-gcm:legacy@legacy-ss.example.com:8389'))}';
+      const trojan =
+          'trojan://trojan-pass@trojan.example.com:443?security=tls&sni=front.example.com&type=ws&path=%2Fedge#Trojan';
+      const hysteria =
+          'hysteria2://hy2-pass@hy2.example.com:443?sni=hy2.example.com&obfs=salamander&obfs-password=obfs-pass#Hysteria';
+      const tuic =
+          'tuic://00000000-0000-4000-8000-000000000022:tuic-pass@tuic.example.com:443?sni=tuic.example.com&congestion_control=bbr#TUIC';
+      const socks = 'socks5://user:pass@socks.example.com:1080#SOCKS';
+      const vless =
+          'vless://00000000-0000-4000-8000-000000000023@fi.example.com:443#VLESS';
+
+      final servers = VlessUriParser.parseMany(
+        [vmess, ss, legacySs, trojan, hysteria, tuic, socks, vless].join('\n'),
+      );
+
+      expect(servers.map((server) => server.protocol), [
+        'vmess', 'shadowsocks', 'shadowsocks', 'trojan',
+        'hysteria2', 'tuic', 'socks', 'vless',
+      ]);
+      expect(servers.first.name, 'VMess node');
+      expect(servers.first.parameter('path'), '/vmess');
+      expect(servers[1].parameter('method'), 'aes-128-gcm');
+      expect(servers[1].parameter('password'), 'secret');
+      expect(servers[2].host, 'legacy-ss.example.com');
+      expect(servers[2].parameter('password'), 'legacy');
+      expect(servers[3].parameter('password'), 'trojan-pass');
+      expect(servers[4].parameter('obfs'), 'salamander');
+      expect(servers[5].uuid, '00000000-0000-4000-8000-000000000022');
+      expect(servers[5].parameter('password'), 'tuic-pass');
+      expect(servers[6].parameter('version'), '5');
+      expect(servers[6].parameter('username'), 'user');
+    });
+
+    test('decodes a base64 subscription containing multiple protocols', () {
+      const vless =
+          'vless://00000000-0000-4000-8000-000000000031@a.example:443#A';
+      const trojan = 'trojan://secret@b.example:443#B';
+      final encoded = base64Url
+          .encode(utf8.encode('$vless\n$trojan'))
+          .replaceAll('=', '');
+
+      final servers = VlessUriParser.parseMany(encoded);
+
+      expect(servers.map((server) => server.protocol), ['vless', 'trojan']);
+    });
   });
 }
