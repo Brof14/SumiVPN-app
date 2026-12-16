@@ -14,7 +14,7 @@ Android VPN-клиент на sing-box. Основной сценарий: до�
 - Протоколы подписок: VLESS, VMess, Trojan, Shadowsocks SIP002, Hysteria2, TUIC и SOCKS4/5. Для VLESS/VMess/Trojan поддерживаются TCP, WebSocket, gRPC, HTTP, HTTPUpgrade и QUIC; для VLESS — REALITY и Vision flow.
 - UDP packet encoding: стандартный XUDP, явные `xudp` и `packetaddr`.
 - XHTTP и неизвестные транспорты отклоняются при импорте, а не превращаются в заведомо некорректный конфиг.
-- Ограничения: тело подписки до 2 МБ, до 256 строк и до 64 сохранённых серверов.
+- Ограничения: тело подписки до 16 МБ, до 256 строк и до 256 сохранённых серверов.
 - Выбор сохранённого сервера и подключение через Android `VpnService`.
 - Выбор DNS: Cloudflare, Google или AdGuard. Новое значение применяется при следующем подключении.
 - UUID выбранного VLESS-профиля отображается в настройках и доступен для копирования.
