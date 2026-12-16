@@ -170,8 +170,9 @@ class SubscriptionResponseParser {
         normalizedHeaders.containsKey('profile-title') ||
         directives.containsKey('profile-title') ||
         normalizedHeaders.containsKey('content-disposition');
-    final hasExpiryDirective = usageValue.isNotEmpty &&
-        _parseUserInfo(usageValue).containsKey('expire');
+    final usageValue = value('subscription-userinfo');
+    final usage = _parseUserInfo(usageValue);
+    final hasExpiryDirective = usage.containsKey('expire');
     final hasWebPageUrlDirective =
         normalizedHeaders.containsKey('profile-web-page-url') ||
         directives.containsKey('profile-web-page-url');
@@ -186,8 +187,6 @@ class SubscriptionResponseParser {
           maxLength: 128,
         ) ??
         '';
-    final usageValue = value('subscription-userinfo');
-    final usage = _parseUserInfo(usageValue);
     final expiresAt = usage['expire'] == null || usage['expire'] == 0
         ? null
         : _unixDate(usage['expire']!);
@@ -259,7 +258,7 @@ class SubscriptionResponseParser {
         allowMalformed: false,
       ).replaceFirst('\uFEFF', '').trim();
       if (RegExp(
-        r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg)://|#(?:profile-title|subscription-userinfo):',
+        r'(?:vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks5?|socks4|https?)://|#(?:profile-title|subscription-userinfo|announce):',
         caseSensitive: false,
       ).hasMatch(decoded)) {
         return decoded;
