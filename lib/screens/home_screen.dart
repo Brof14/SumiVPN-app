@@ -1242,13 +1242,9 @@ class _SubscriptionCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    subscription.visibleAnnouncement!,
-                    style: const TextStyle(
-                      color: SumiColors.textPrimary,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
+                  _AnnouncementText(
+                    text: subscription.visibleAnnouncement!,
+                    baseColor: SumiColors.textPrimary,
                   ),
                   if (subscription.visibleAnnouncementButtonText != null &&
                       subscription.visibleAnnouncementButtonUrl != null) ...[
