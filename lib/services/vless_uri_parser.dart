@@ -113,6 +113,9 @@ class VlessUriParser {
       case 'socks5h':
       case 'socks4':
         return _parseSocks(value, scheme!);
+      case 'http':
+      case 'https':
+        return _parseHttpProxy(value, scheme!);
       default:
         throw const VlessParseException('Эта ссылка использует неподдерживаемый протокол.');
     }
@@ -359,6 +362,36 @@ class VlessUriParser {
       protocol: 'tuic', uri: uri, host: host, port: port, uuid: uuid,
       parameters: parameters, name: _displayName(uri, host),
       identity: '$uuid:$password',
+    );
+  }
+
+  static SumiServer _parseHttpProxy(String source, String scheme) {
+    final uri = _parseUri(source, 'Некорректная HTTP proxy-ссылка.');
+    if (uri.host.isEmpty) {
+      throw const VlessParseException('В HTTP proxy-ссылке отсутствует адрес сервера.');
+    }
+    final host = _validateHost(uri.host, 'HTTP proxy');
+    final port = _readPort(uri, 'HTTP proxy');
+    final parameters = _normalizedQuery(uri)
+      ..['security'] = scheme == 'https' ? 'tls' : 'none';
+    if (uri.userInfo.isNotEmpty) {
+      final credentials = _decodePart(uri.userInfo);
+      final separator = credentials.indexOf(':');
+      if (separator >= 0) {
+        parameters['username'] = credentials.substring(0, separator);
+        parameters['password'] = credentials.substring(separator + 1);
+      } else {
+        parameters['username'] = credentials;
+      }
+    }
+    return _createServer(
+      protocol: 'http',
+      uri: uri,
+      host: host,
+      port: port,
+      parameters: parameters,
+      name: _displayName(uri, host),
+      identity: '${parameters['username'] ?? ''}:${parameters['password'] ?? ''}',
     );
   }
 
