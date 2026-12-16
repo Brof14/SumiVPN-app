@@ -96,7 +96,7 @@ keytool -genkeypair -v \
 - `SUMI_KEYSTORE_BASE64` — содержимое файла `sumi-release.jks.base64`.
 - `SUMI_KEYSTORE_PASSWORD` — пароль keystore.
 - `SUMI_KEY_ALIAS` — `sumi` (или выбранный alias).
-- `SUMI_KEY_PASSWORD` — пароль ключа. Если оставить его пустым, workflow использует значение `SUMI_KEYSTORE_PASSWORD`.
+- `SUMI_KEY_PASSWORD` — пароль ключа. Если оставить его пустым (или только с пробелами), workflow использует значение `SUMI_KEYSTORE_PASSWORD`.
 
 ### Проверка перед релизом (рекомендуется)
 
