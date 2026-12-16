@@ -4,12 +4,22 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-def hasReleaseSigning = [
-    "SUMI_KEYSTORE_PATH",
-    "SUMI_KEYSTORE_PASSWORD",
-    "SUMI_KEY_ALIAS",
-    "SUMI_KEY_PASSWORD"
-].every { System.getenv(it)?.trim() }
+def releaseSigningProperties = new Properties()
+def releaseSigningPropertiesPath = System.getenv("SUMI_SIGNING_PROPERTIES")
+if (releaseSigningPropertiesPath) {
+    file(releaseSigningPropertiesPath).withInputStream { releaseSigningProperties.load(it) }
+}
+def releaseSigningValues = [
+    storeFile: releaseSigningProperties.getProperty("storeFile") ?: System.getenv("SUMI_KEYSTORE_PATH"),
+    storePassword: releaseSigningProperties.getProperty("storePassword") ?: System.getenv("SUMI_KEYSTORE_PASSWORD"),
+    keyAlias: releaseSigningProperties.getProperty("keyAlias") ?: System.getenv("SUMI_KEY_ALIAS"),
+    keyPassword: releaseSigningProperties.getProperty("keyPassword") ?: System.getenv("SUMI_KEY_PASSWORD")
+]
+def missingReleaseSigning = releaseSigningValues.findAll { key, value -> !value?.trim() }.keySet()
+def hasReleaseSigning = missingReleaseSigning.isEmpty()
+if (!hasReleaseSigning) {
+    logger.lifecycle("SumiVPN release signing disabled (missing: ${missingReleaseSigning.join(', ')})")
+}
 
 def hasPreflightSigning = [
     "SUMI_PREFLIGHT_KEYSTORE_PATH",
@@ -46,10 +56,10 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             release {
-                storeFile file(System.getenv("SUMI_KEYSTORE_PATH"))
-                storePassword System.getenv("SUMI_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("SUMI_KEY_ALIAS")
-                keyPassword System.getenv("SUMI_KEY_PASSWORD")
+                storeFile file(releaseSigningValues.storeFile)
+                storePassword releaseSigningValues.storePassword
+                keyAlias releaseSigningValues.keyAlias
+                keyPassword releaseSigningValues.keyPassword
             }
         }
         if (hasPreflightSigning) {

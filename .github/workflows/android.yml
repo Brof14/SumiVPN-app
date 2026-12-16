@@ -351,10 +351,33 @@ jobs:
       - name: Configure signing
         env:
           SUMI_KEYSTORE_BASE64: ${{ secrets.SUMI_KEYSTORE_BASE64 }}
+          SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
+          SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
+          SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
         run: |
           echo "$SUMI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sumi-release.jks"
           test -s "$RUNNER_TEMP/sumi-release.jks"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          key_password = os.environ.get("SUMI_KEY_PASSWORD") or os.environ["SUMI_KEYSTORE_PASSWORD"]
+          def escape(value):
+              return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+          properties = Path(os.environ["RUNNER_TEMP"]) / "sumi-signing.properties"
+          properties.write_text(
+              "".join([
+                  f"storeFile={escape(os.environ['RUNNER_TEMP'] + '/sumi-release.jks')}\n",
+                  f"storePassword={escape(os.environ['SUMI_KEYSTORE_PASSWORD'])}\n",
+                  f"keyAlias={escape(os.environ['SUMI_KEY_ALIAS'])}\n",
+                  f"keyPassword={escape(key_password)}\n",
+              ]),
+              encoding="utf-8",
+          )
+          PY
+          test -s "$RUNNER_TEMP/sumi-signing.properties"
           echo "SUMI_KEYSTORE_PATH=$RUNNER_TEMP/sumi-release.jks" >> "$GITHUB_ENV"
+          echo "SUMI_SIGNING_PROPERTIES=$RUNNER_TEMP/sumi-signing.properties" >> "$GITHUB_ENV"
 
       - name: Resolve release version
         run: |
@@ -383,9 +406,16 @@ jobs:
       - name: Verify APK signatures
         run: |
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-          "$APKSIGNER" verify --verbose build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -x "$APKSIGNER" || { echo "::error title=apksigner not found::ANDROID_HOME=$ANDROID_HOME"; exit 1; }
+          for APK in build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk; do
+            if ! "$APKSIGNER" verify --verbose "$APK" > /tmp/apksigner-verify.log 2>&1; then
+              cat /tmp/apksigner-verify.log
+              MESSAGE="$(tr '\n' ' ' < /tmp/apksigner-verify.log | cut -c1-1000)"
+              echo "::error title=APK signature verification failed::$MESSAGE"
+              exit 1
+            fi
+          done
+          echo "Both release APKs verified with $APKSIGNER"
 
       - name: Generate checksums
         run: |

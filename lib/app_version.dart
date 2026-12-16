@@ -3,13 +3,13 @@
 /// Keep the fallback aligned with the development version in pubspec.yaml.
 const String appVersion = String.fromEnvironment(
   'APP_VERSION',
-  defaultValue: '1.9.9',
+  defaultValue: '1.9.10',
 );
 
 /// Build number embedded by the release workflow.
 const String appBuild = String.fromEnvironment(
   'APP_BUILD',
-  defaultValue: '2337',
+  defaultValue: '2338',
 );
 
 const String appVersionLabel = '$appVersion+$appBuild';
