@@ -213,9 +213,9 @@ class SumiController extends ChangeNotifier {
     try {
       final uri = Uri.tryParse(trimmed);
       if (uri != null &&
-          (uri.scheme.toLowerCase() == 'https' ||
-              uri.scheme.toLowerCase() == 'http') &&
-          uri.host.isNotEmpty) {
+          uri.scheme.toLowerCase() == 'https' &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty) {
         if (!_isSafeSubscriptionUri(uri)) {
           throw const VlessParseException(
             'Ссылка подписки должна быть публичной HTTPS-ссылкой без логина и пароля.',
