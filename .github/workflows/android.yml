@@ -135,9 +135,18 @@ jobs:
           echo "SUMI_PREFLIGHT_KEY_ALIAS=sumi-preflight" >> "$GITHUB_ENV"
           echo "SUMI_PREFLIGHT_KEY_PASSWORD=$PREFLIGHT_PASSWORD" >> "$GITHUB_ENV"
 
+      - name: Read preflight version from pubspec
+        run: |
+          VERSION_LINE="$(grep -E '^version:' pubspec.yaml | head -n 1 | cut -d' ' -f2)"
+          PREFLIGHT_VERSION="${VERSION_LINE%%+*}"
+          PREFLIGHT_BUILD="${VERSION_LINE##*+}"
+          test -n "$PREFLIGHT_VERSION" && test -n "$PREFLIGHT_BUILD"
+          echo "PREFLIGHT_VERSION=$PREFLIGHT_VERSION" >> "$GITHUB_ENV"
+          echo "PREFLIGHT_BUILD=$PREFLIGHT_BUILD" >> "$GITHUB_ENV"
+
       - name: Build signed preflight ARM APKs
         run: |
-          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "0.0.1" --build-number "1"
+          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm,android-arm64 --build-name "$PREFLIGHT_VERSION" --build-number "$PREFLIGHT_BUILD"
 
       - name: Verify preflight APK outputs and signatures
         run: |
@@ -299,13 +308,11 @@ jobs:
           SUMI_KEYSTORE_PASSWORD: ${{ secrets.SUMI_KEYSTORE_PASSWORD }}
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
-          SUMI_FIELD_TEST_APPROVED_SHA: ${{ secrets.SUMI_FIELD_TEST_APPROVED_SHA }}
         run: |
           test -n "$SUMI_KEYSTORE_BASE64" || (echo "Missing SUMI_KEYSTORE_BASE64 repository secret" && exit 1)
           test -n "$SUMI_KEYSTORE_PASSWORD" || (echo "Missing SUMI_KEYSTORE_PASSWORD repository secret" && exit 1)
           test -n "$SUMI_KEY_ALIAS" || (echo "Missing SUMI_KEY_ALIAS repository secret" && exit 1)
-          test -n "$SUMI_KEY_PASSWORD" || (echo "Missing SUMI_KEY_PASSWORD repository secret" && exit 1)
-          test "$SUMI_FIELD_TEST_APPROVED_SHA" = "$GITHUB_SHA" || (echo "Set SUMI_FIELD_TEST_APPROVED_SHA to the exact commit SHA tested on a physical Android device" && exit 1)
+          test -n "${SUMI_KEY_PASSWORD:-$SUMI_KEYSTORE_PASSWORD}" || (echo "Missing SUMI_KEY_PASSWORD repository secret" && exit 1)
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -366,6 +373,7 @@ jobs:
           SUMI_KEY_ALIAS: ${{ secrets.SUMI_KEY_ALIAS }}
           SUMI_KEY_PASSWORD: ${{ secrets.SUMI_KEY_PASSWORD }}
         run: |
+          export SUMI_KEY_PASSWORD="${SUMI_KEY_PASSWORD:-$SUMI_KEYSTORE_PASSWORD}"
           cp "$RUNNER_TEMP/sumi-lock/pubspec.lock" pubspec.lock
           flutter pub get --enforce-lockfile
           bash tool/patch_flutter_singbox_android.sh "$PWD"

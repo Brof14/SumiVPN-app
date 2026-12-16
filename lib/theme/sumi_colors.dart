@@ -18,4 +18,5 @@ class SumiColors {
   static const track = Color(0xFF51475F);
   static const error = Color(0xFFFF7185);
   static const success = Color(0xFF9B64FF);
+  static const telegram = Color(0xFF229ED9);
 }

@@ -109,6 +109,30 @@ void main() {
       );
     });
 
+    test('reports an unavailable key service gateway error', () async {
+      final client = SumiAccountClient(
+        apiBase: 'https://panel.example.com',
+        client: MockClient((request) async {
+          return http.Response(
+            'error code: 525',
+            525,
+            headers: {'content-type': 'text/plain'},
+          );
+        }),
+      );
+
+      expect(
+        () => client.fetch(key),
+        throwsA(
+          isA<SumiAccountException>().having(
+            (error) => error.message,
+            'message',
+            allOf(contains('HTTP 525'), contains('стороне сервиса')),
+          ),
+        ),
+      );
+    });
+
     test('rejects a non-UUID value before any request', () async {
       var calls = 0;
       final client = SumiAccountClient(

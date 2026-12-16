@@ -16,6 +16,20 @@ void main() {
       );
     });
 
+    test('extracts a UUID from a bot message, braces, or no hyphens', () {
+      expect(
+        SumiAccessKey.normalize(
+          'Ваш ключ SumiVPN: {B831381D-6324-4D53-AD4F-8CDA48B30811}. Спасибо!',
+        ),
+        key,
+      );
+      expect(
+        SumiAccessKey.normalize('B831381D63244D53AD4F8CDA48B30811'),
+        key,
+      );
+      expect(SumiAccessKey.isValid('Ключ: $key'), isTrue);
+    });
+
     test('accepts only UUID keys', () {
       expect(SumiAccessKey.isValid(key), isTrue);
       expect(SumiAccessKey.isValid('B831381D-6324-4D53-AD4F-8CDA48B30811'), isTrue);

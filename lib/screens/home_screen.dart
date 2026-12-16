@@ -45,6 +45,11 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(controller.refreshDueSubscriptions());
+      if (controller.keySyncError != null &&
+          !controller.syncingKey &&
+          controller.hasAccessKey) {
+        unawaited(controller.syncKeyServers());
+      }
     }
   }
 

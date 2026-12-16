@@ -8,11 +8,34 @@ class SumiAccessKey {
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
   );
 
+  static final RegExp _uuidInText = RegExp(
+    r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
+    caseSensitive: false,
+  );
+
+  static final RegExp _plainUuid = RegExp(r'^[0-9a-f]{32}$');
+
   static final RegExp _whitespace = RegExp(r'\s+');
 
-  /// Trims the input, removes spaces, and converts it to lower case.
-  static String normalize(String raw) =>
-      raw.trim().toLowerCase().replaceAll(_whitespace, '');
+  /// Extracts the UUID from [raw] and converts it to lower case.
+  ///
+  /// Accepts a plain key, a key with spaces or braces, a key without hyphens,
+  /// or a UUID inside a bot message. Share links are not accepted as keys.
+  static String normalize(String raw) {
+    final text = raw.trim();
+    if (text.contains('://')) {
+      return text.toLowerCase().replaceAll(_whitespace, '');
+    }
+    final match = _uuidInText.firstMatch(text);
+    if (match != null) return match.group(0)!.toLowerCase();
+    final compact = text.replaceAll(RegExp(r'[^0-9a-fA-F]'), '').toLowerCase();
+    if (_plainUuid.hasMatch(compact)) {
+      return '${compact.substring(0, 8)}-${compact.substring(8, 12)}-'
+          '${compact.substring(12, 16)}-${compact.substring(16, 20)}-'
+          '${compact.substring(20)}';
+    }
+    return text.toLowerCase().replaceAll(_whitespace, '');
+  }
 
   /// Returns true when [raw] is a valid UUID access key.
   static bool isValid(String raw) => _pattern.hasMatch(normalize(raw));
