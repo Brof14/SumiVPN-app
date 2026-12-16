@@ -51,7 +51,9 @@ class SumiController extends ChangeNotifier {
   List<SumiServer> get servers => List.unmodifiable(_servers);
   List<SumiSubscription> get subscriptions => List.unmodifiable(_subscriptions);
   SumiDns get dns => _dns;
-  String get profileUuid => selectedServer?.uuid ?? '';
+  String get profileUuid => selectedServer?.protocol == 'vless'
+      ? selectedServer!.uuid
+      : '';
   ServiceState get serviceState => _serviceState;
   TrafficStats get trafficStats => _trafficStats;
   String get coreVersion => _coreVersion;
