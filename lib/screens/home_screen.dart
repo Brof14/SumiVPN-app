@@ -171,6 +171,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                               _BestServers(
                                 scale: scale,
                                 servers: controller.servers,
+                                selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
                                 onEmptyTap: _openImportSheet,
                               ),
@@ -922,19 +923,43 @@ class _BestServers extends StatelessWidget {
   const _BestServers({
     required this.scale,
     required this.servers,
+    required this.selectedServerId,
     required this.onSelect,
     required this.onEmptyTap,
   });
 
   final double scale;
   final List<SumiServer> servers;
+  final String? selectedServerId;
   final Future<bool> Function(String id) onSelect;
   final VoidCallback onEmptyTap;
 
   @override
   Widget build(BuildContext context) {
     final choices = servers.take(3).toList();
-    final highlightedIndex = choices.length >= 3 ? 1 : 0;
+    final selected = servers.where(
+      (server) => server.id == selectedServerId,
+    );
+    if (selected.isNotEmpty &&
+        !choices.any((server) => server.id == selectedServerId)) {
+      if (choices.length == 3) {
+        choices[2] = selected.first;
+      } else {
+        choices.add(selected.first);
+      }
+    }
+    var highlightedIndex = choices.isEmpty
+        ? -1
+        : choices.indexWhere((server) => server.id == selectedServerId);
+    if (highlightedIndex < 0 && choices.isNotEmpty) {
+      highlightedIndex = choices.length >= 3 ? 1 : 0;
+    }
+    if (choices.length >= 3 && highlightedIndex != 1) {
+      final middle = choices[1];
+      choices[1] = choices[highlightedIndex];
+      choices[highlightedIndex] = middle;
+      highlightedIndex = 1;
+    }
     return Column(
       children: [
         Row(
