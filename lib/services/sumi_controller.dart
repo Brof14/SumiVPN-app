@@ -22,8 +22,8 @@ class SumiController extends ChangeNotifier {
   static const _subscriptionsKey = 'sumi.subscriptions.v1';
   static const _selectedServerKey = 'sumi.selected_server.v1';
   static const _dnsKey = 'sumi.dns.v1';
-  static const _maxSavedServers = 64;
-  static const _maxSubscriptionBytes = 2 * 1024 * 1024;
+  static const _maxSavedServers = 256;
+  static const _maxSubscriptionBytes = 16 * 1024 * 1024;
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -261,7 +261,7 @@ class SumiController extends ChangeNotifier {
 
     if (_servers.length + added.length > _maxSavedServers) {
       throw const VlessParseException(
-        'На устройстве можно сохранить не более 64 серверов. '
+        'На устройстве можно сохранить не более 256 серверов. '
         'Удалите ненужные профили и попробуйте ещё раз.',
       );
     }
@@ -308,7 +308,7 @@ class SumiController extends ChangeNotifier {
         .toList();
     if (otherServers.length + imported.length > _maxSavedServers) {
       throw const VlessParseException(
-        'Подписка превышает лимит в 64 сервера. '
+        'Подписка превышает лимит в 256 серверов. '
         'Удалите ненужные серверы или импортируйте другой профиль.',
       );
     }
@@ -368,7 +368,7 @@ class SumiController extends ChangeNotifier {
     Uri initialUri,
   ) async {
     final client = http.Client();
-    final deadline = DateTime.now().add(const Duration(seconds: 45));
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
     var uri = initialUri;
 
     try {
@@ -381,7 +381,7 @@ class SumiController extends ChangeNotifier {
 
         final request = http.Request('GET', uri)
           ..followRedirects = false
-          ..headers['User-Agent'] = 'SumiVPN/1.0'
+          ..headers['User-Agent'] = 'SumiVPN/1.0 (Android; sing-box)'
           ..headers['Accept'] = 'text/plain, application/json, */*;q=0.8';
 
         final response = await client
