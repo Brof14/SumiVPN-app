@@ -16,9 +16,9 @@ class VlessUriParser {
   static final RegExp _uuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
-  static const int _maxInputBytes = 2 * 1024 * 1024;
+  static const int _maxInputBytes = 16 * 1024 * 1024;
   static const int _maxLines = 256;
-  static const int _maxServers = 64;
+  static const int _maxServers = 256;
   static const Set<String> _supportedProtocols = {
     'vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'hy2', 'tuic',
     'socks', 'socks5', 'socks5h', 'socks4', 'http', 'https', 'http', 'https',
@@ -30,13 +30,13 @@ class VlessUriParser {
   static List<SumiServer> parseMany(String source) {
     final trimmed = source.trim();
     if (utf8.encode(trimmed).length > _maxInputBytes) {
-      throw const VlessParseException('Размер ключа или подписки превышает 2 МБ.');
+      throw const VlessParseException('Размер ключа или подписки превышает 16 МБ.');
     }
     final text = _decodeSubscriptionIfNeeded(trimmed)
         .replaceFirst('\uFEFF', '')
         .trim();
     if (utf8.encode(text).length > _maxInputBytes) {
-      throw const VlessParseException('Размер распакованной подписки превышает 2 МБ.');
+      throw const VlessParseException('Размер распакованной подписки превышает 16 МБ.');
     }
     final lines = text.split(RegExp(r'[\r\n]+'));
     if (lines.length > _maxLines) {
@@ -55,7 +55,7 @@ class VlessUriParser {
         final server = parse(line);
         if (!seen.add(server.id)) continue;
         if (servers.length >= _maxServers) {
-          throw const VlessParseException('Подписка содержит больше 64 серверов.');
+          throw const VlessParseException('Подписка содержит больше 256 серверов.');
         }
         servers.add(server);
       } on VlessParseException catch (error) {
