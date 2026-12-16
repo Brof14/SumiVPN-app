@@ -1421,7 +1421,7 @@ class _AnnouncementTextState extends State<_AnnouncementText> {
       final recognizer = TapGestureRecognizer()
         ..onTap = () {
           final url = link.startsWith('@')
-              ? 'https://t.me/' + link.substring(1)
+              ? 'https://t.me/${link.substring(1)}'
               : link;
           unawaited(_openProviderLink(context, url, 'объявления'));
         };
