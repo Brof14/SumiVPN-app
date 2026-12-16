@@ -81,6 +81,12 @@ class SingBoxConfigBuilder {
         final heartbeat = server.parameter('heartbeat');
         if (heartbeat.isNotEmpty) outbound['heartbeat'] = heartbeat;
         break;
+      case 'http':
+        final username = server.parameter('username');
+        final password = server.parameter('password');
+        if (username.isNotEmpty) outbound['username'] = username;
+        if (password.isNotEmpty) outbound['password'] = password;
+        break;
       case 'socks':
         outbound['version'] = server.parameter('version', '5');
         final username = server.parameter('username');
