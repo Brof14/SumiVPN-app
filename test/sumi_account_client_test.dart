@@ -83,6 +83,68 @@ void main() {
       expect(snapshot.title, 'SumiVPN');
     });
 
+
+    test('loads all servers from a sumibot.surf subscription feed', () async {
+      late http.Request captured;
+      const secondLink =
+          'vless://00000000-0000-4000-8000-000000000002@se.example.com:443'
+          '?type=tcp&security=reality&pbk=publicKey&sid=abcd&sni=se.example.com&fp=chrome#Sweden';
+      final feed = base64Encode(utf8.encode('$link\n$secondLink'));
+      final client = SumiAccountClient(
+        apiBase: 'https://sumibot.surf',
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response(
+            feed,
+            200,
+            headers: {
+              'content-type': 'text/plain; charset=utf-8',
+              'subscription-userinfo':
+                  'upload=0; download=1114215293; total=0; expire=1797607157',
+              'profile-update-interval': '1',
+            },
+          );
+        }),
+      );
+
+      final snapshot = await client.fetch(key);
+
+      expect(captured.url.toString(), 'https://sumibot.surf/sub/$key');
+      expect(captured.headers['X-Access-Key'], key);
+      expect(snapshot.servers, hasLength(2));
+      expect(snapshot.servers.first.name, 'Finland');
+      expect(snapshot.servers.last.name, 'Sweden');
+      expect(snapshot.downloadBytes, 1114215293);
+      expect(
+        snapshot.expiresAt,
+        DateTime.fromMillisecondsSinceEpoch(1797607157 * 1000, isUtc: true),
+      );
+    });
+
+    test('reports a missing key on sumibot.surf', () async {
+      final client = SumiAccountClient(
+        apiBase: 'https://sumibot.surf',
+        client: MockClient((request) async {
+          return http.Response(
+            '{"success":false,"error":{"code":"NOT_FOUND"}}',
+            404,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      expect(
+        () => client.fetch(key),
+        throwsA(
+          isA<SumiAccountException>().having(
+            (error) => error.message,
+            'message',
+            contains('Ключ не найден'),
+          ),
+        ),
+      );
+    });
+
     test('reports a rejected key', () async {
       final client = SumiAccountClient(
         apiBase: 'https://panel.example.com',

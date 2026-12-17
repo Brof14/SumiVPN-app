@@ -34,6 +34,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
   final FocusNode _focus = FocusNode();
   String? _error;
   bool _submitting = false;
+  bool _obscure = true;
   bool _telegramReturnPending = false;
 
   @override
@@ -90,7 +91,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (fromTelegram) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ключ из буфера подставлен. Нажмите «Подтвердить».'),
+          content: Text('Ключ из буфера подставлен. Нажмите «Продолжить».'),
         ),
       );
     }
@@ -115,6 +116,20 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     });
   }
 
+  Future<void> _openLink(String url, String label) async {
+    final opened = await openExternalUrl(url);
+    if (opened) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } catch (_) {
+      // Ignore clipboard failures.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Ссылка «$label» скопирована.')),
+    );
+  }
+
   Future<String?> _readClipboardKey() async {
     try {
       final data = await Clipboard.getData('text/plain');
@@ -125,18 +140,6 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     } catch (_) {
       return null;
     }
-  }
-
-  Future<void> _pasteFromClipboard() async {
-    final key = await _readClipboardKey();
-    if (!mounted) return;
-    if (key == null) {
-      setState(() => _error = 'В буфере обмена нет ключа в формате UUID.');
-      return;
-    }
-    _input.text = key;
-    _input.selection = TextSelection.collapsed(offset: key.length);
-    setState(() => _error = null);
   }
 
   Future<void> _submit() async {
@@ -191,283 +194,325 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 48,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SumiLogo(),
-                        const SizedBox(height: 30),
-                        const Text(
-                          'Введите ключ доступа',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: SumiColors.textPrimary,
-                            fontSize: 25,
-                            height: 1.15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
+            final scale =
+                (constraints.maxWidth / 576).clamp(0.62, 1.15).toDouble();
+            double s(double value) => value * scale;
+            final linkStyle = TextStyle(
+              color: SumiColors.primaryGlow,
+              fontSize: s(17.5),
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+            );
+            final bodyStyle = TextStyle(
+              color: SumiColors.textSecondary,
+              fontSize: s(17.5),
+              height: 1.4,
+            );
+            return Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(horizontal: s(24)),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight - bottomInset,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            height:
+                                (constraints.maxHeight * 0.11).clamp(44, 150),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Вставьте UUID-ключ из Telegram-бота @sumivpnbot или войдите через Telegram.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: SumiColors.textSecondary,
-                            fontSize: 14,
-                            height: 1.4,
+                          SumiLogo(
+                            width: s(330),
+                            showVpn: true,
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                          decoration: BoxDecoration(
-                            color: SumiColors.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: valid
-                                  ? SumiColors.primary.withValues(alpha: 0.7)
-                                  : SumiColors.divider,
+                          SizedBox(height: s(38)),
+                          Text(
+                            'Вход по ключу доступа',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: SumiColors.textPrimary,
+                              fontSize: s(33),
+                              height: 1.12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
                             ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Ключ доступа',
-                                style: TextStyle(
-                                  color: SumiColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              TextField(
-                                controller: _input,
-                                focusNode: _focus,
-                                autocorrect: false,
-                                enableSuggestions: false,
-                                enableIMEPersonalizedLearning: false,
-                                keyboardType: TextInputType.visiblePassword,
-                                textInputAction: TextInputAction.done,
-                                textCapitalization: TextCapitalization.none,
-                                onSubmitted: (_) => unawaited(_submit()),
-                                inputFormatters: [
-                                  LengthLimitingTextInputFormatter(256),
-                                ],
-                                style: const TextStyle(
-                                  color: SumiColors.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.2,
-                                  fontFamily: 'monospace',
-                                ),
-                                decoration: InputDecoration(
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  hintText: sumiVpnKeyExample,
-                                  hintStyle: TextStyle(
-                                    color: SumiColors.textMuted.withValues(
-                                      alpha: 0.85,
-                                    ),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w400,
-                                    fontFamily: 'monospace',
-                                  ),
-                                  suffixIcon: valid
-                                      ? const Icon(
-                                          Icons.check_circle_rounded,
-                                          color: SumiColors.primaryGlow,
-                                          size: 21,
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: _pasteFromClipboard,
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: SumiColors.primaryGlow,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.content_paste_rounded,
-                                      size: 17,
-                                    ),
-                                    label: const Text(
-                                      'Вставить из буфера',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                          SizedBox(height: s(14)),
+                          Text(
+                            'Уникальный ключ, выданный вам\nдля подключения',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: SumiColors.textSecondary,
+                              fontSize: s(21),
+                              height: 1.35,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
-                        ),
-                        if (_error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
+                          SizedBox(height: s(40)),
+                          Container(
+                            height: s(78),
+                            padding: EdgeInsets.only(
+                              left: s(24),
+                              right: s(8),
+                            ),
+                            decoration: BoxDecoration(
+                              color: SumiColors.surface,
+                              borderRadius: BorderRadius.circular(s(22)),
+                              border: Border.all(
+                                color: valid
+                                    ? SumiColors.primary.withValues(alpha: 0.7)
+                                    : Colors.white.withValues(alpha: 0.04),
+                              ),
+                            ),
+                            alignment: Alignment.center,
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.info_outline_rounded,
-                                  color: SumiColors.error,
-                                  size: 17,
-                                ),
-                                const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    _error!,
-                                    style: const TextStyle(
-                                      color: SumiColors.error,
-                                      fontSize: 12.5,
-                                      height: 1.35,
+                                  child: TextField(
+                                    controller: _input,
+                                    focusNode: _focus,
+                                    obscureText: _obscure,
+                                    obscuringCharacter: '•',
+                                    autocorrect: false,
+                                    enableSuggestions: false,
+                                    enableIMEPersonalizedLearning: false,
+                                    keyboardType:
+                                        TextInputType.visiblePassword,
+                                    textInputAction: TextInputAction.done,
+                                    textCapitalization:
+                                        TextCapitalization.none,
+                                    onSubmitted: (_) => unawaited(_submit()),
+                                    inputFormatters: [
+                                      LengthLimitingTextInputFormatter(256),
+                                    ],
+                                    style: TextStyle(
+                                      color: SumiColors.textPrimary,
+                                      fontSize: s(19),
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: s(0.3),
                                     ),
+                                    decoration: InputDecoration(
+                                      filled: false,
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      contentPadding: EdgeInsets.zero,
+                                      hintText: 'Введите ключ доступа',
+                                      hintStyle: TextStyle(
+                                        color: SumiColors.textSecondary
+                                            .withValues(alpha: 0.9),
+                                        fontSize: s(19),
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip:
+                                      _obscure ? 'Показать ключ' : 'Скрыть ключ',
+                                  onPressed: () =>
+                                      setState(() => _obscure = !_obscure),
+                                  icon: Icon(
+                                    _obscure
+                                        ? Icons.visibility_rounded
+                                        : Icons.visibility_off_rounded,
+                                    color: SumiColors.textPrimary,
+                                    size: s(27),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: FilledButton(
-                            onPressed: _submitting ? null : _submit,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: SumiColors.primary,
-                              disabledBackgroundColor:
-                                  SumiColors.primary.withValues(alpha: 0.4),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(17),
-                              ),
-                            ),
-                            child: _submitting
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Подтвердить',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
+                          if (_error != null)
+                            Padding(
+                              padding: EdgeInsets.only(top: s(12)),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    color: SumiColors.error,
+                                    size: s(18),
+                                  ),
+                                  SizedBox(width: s(8)),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: TextStyle(
+                                        color: SumiColors.error,
+                                        fontSize: s(14),
+                                        height: 1.35,
+                                      ),
                                     ),
                                   ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Divider(color: SumiColors.divider),
+                                ],
+                              ),
                             ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              child: const Text(
-                                'или',
+                          SizedBox(height: s(28)),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Подтверждая вход, вы соглашаетесь с нашей ',
+                                style: bodyStyle,
+                              ),
+                              GestureDetector(
+                                onTap: () => unawaited(
+                                  _openLink(
+                                    '$sumiVpnSiteUrl/privacy',
+                                    'политикой конфиденциальности',
+                                  ),
+                                ),
+                                child: Text(
+                                  'политикой конфиденциальности',
+                                  style: linkStyle,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: s(18)),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Ключ можно получить на нашем сайте ',
+                                style: bodyStyle,
+                              ),
+                              GestureDetector(
+                                onTap: () => unawaited(
+                                  _openLink(sumiVpnSiteUrl, 'sumivpn.co'),
+                                ),
+                                child: Text('sumivpn.co', style: linkStyle),
+                              ),
+                            ],
+                          ),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text('или в телеграм-боте ', style: bodyStyle),
+                              GestureDetector(
+                                onTap: () => unawaited(
+                                  _openLink(sumiVpnBotUrl, '@sumivpnbot'),
+                                ),
+                                child: Text('@sumivpnbot', style: linkStyle),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: s(26)),
+                          GestureDetector(
+                            onTap: _openHelp,
+                            behavior: HitTestBehavior.opaque,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: s(6),
+                                horizontal: s(12),
+                              ),
+                              child: Text(
+                                'Нужна помощь?',
                                 style: TextStyle(
-                                  color: SumiColors.textMuted,
-                                  fontSize: 12,
+                                  color: SumiColors.textPrimary,
+                                  fontSize: s(20),
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
-                            const Expanded(
-                              child: Divider(color: SumiColors.divider),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton.icon(
-                            onPressed:
-                                _submitting ? null : _loginWithTelegram,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: SumiColors.telegram,
-                              disabledBackgroundColor: SumiColors.telegram
-                                  .withValues(alpha: 0.4),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(17),
-                              ),
-                            ),
-                            icon: const Icon(Icons.send_rounded, size: 19),
-                            label: const Text(
-                              'Войти через Telegram',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Откроется @sumivpnbot. Скопируйте ключ и вернитесь — '
-                          'приложение подставит его само.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: SumiColors.textMuted,
-                            fontSize: 11.5,
-                            height: 1.35,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: _openHelp,
-                          style: TextButton.styleFrom(
-                            foregroundColor: SumiColors.textSecondary,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.help_outline_rounded,
-                            size: 18,
-                            color: SumiColors.primaryGlow,
-                          ),
-                          label: const Text(
-                            'Не знаете, где взять ключ?',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                          SizedBox(height: s(40)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    s(22),
+                    s(10),
+                    s(22),
+                    s(14) + bottomInset,
+                  ),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        height: s(66),
+                        child: FilledButton(
+                          onPressed: _submitting ? null : _submit,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF6A25F0),
+                            disabledBackgroundColor:
+                                const Color(0xFF6A25F0).withValues(alpha: 0.45),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(s(20)),
+                            ),
+                          ),
+                          child: _submitting
+                              ? SizedBox(
+                                  width: s(22),
+                                  height: s(22),
+                                  child: const CircularProgressIndicator(
+                                    strokeWidth: 2.4,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  'Продолжить',
+                                  style: TextStyle(
+                                    fontSize: s(20),
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      SizedBox(height: s(10)),
+                      SizedBox(
+                        width: double.infinity,
+                        height: s(62),
+                        child: FilledButton(
+                          onPressed: _submitting ? null : _loginWithTelegram,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: SumiColors.surface,
+                            disabledBackgroundColor:
+                                SumiColors.surface.withValues(alpha: 0.5),
+                            foregroundColor: SumiColors.textPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(s(20)),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Transform.rotate(
+                                angle: -0.25,
+                                child: Icon(
+                                  Icons.send_rounded,
+                                  size: s(20),
+                                  color: SumiColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(width: s(10)),
+                              Text(
+                                'Войти через TG',
+                                style: TextStyle(
+                                  fontSize: s(19),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -524,7 +569,7 @@ class KeyHelpScreen extends StatelessWidget {
             const _InstructionStep(
               number: '3',
               title: 'Вернитесь в это приложение',
-              text: 'Вставьте скопированный ключ в поле на первом экране и нажмите «Подтвердить».',
+              text: 'Вставьте скопированный ключ в поле на первом экране и нажмите «Продолжить».',
             ),
             const SizedBox(height: 6),
             Container(
