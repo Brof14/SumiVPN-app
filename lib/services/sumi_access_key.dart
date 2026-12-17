@@ -41,10 +41,9 @@ class SumiAccessKey {
     // "Ваш ключ: 7tbgGnYK". Keep the token, including its original case.
     // Do not extract a token from a value that looks like a UUID, even when
     // that UUID is incomplete or contains an invalid character.
-    final looksLikeUuid = RegExp(
-      r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}',
-    ).hasMatch(text);
-    if (!looksLikeUuid) {
+    // A hyphenated value is never treated as a short token, even if it is an
+    // invalid or incomplete UUID.
+    if (!text.contains('-')) {
       final tokenCandidate = RegExp(r'[A-Za-z0-9_]{4,}')
           .allMatches(text)
           .map((match) => match.group(0)!)
