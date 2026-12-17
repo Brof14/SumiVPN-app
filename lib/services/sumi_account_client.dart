@@ -78,7 +78,7 @@ class SumiAccountClient {
 
   static const String defaultApiBase = String.fromEnvironment(
     'SUMI_API_BASE',
-    defaultValue: 'https://panel.sumivpn.co',
+    defaultValue: 'https://sumibot.surf',
   );
 
   static const String profileUrlTemplate = String.fromEnvironment(
@@ -103,7 +103,7 @@ class SumiAccountClient {
     }
 
     final headers = <String, String>{
-      'Accept': 'application/json',
+      'Accept': 'application/json, text/plain, */*',
       'X-Access-Key': key,
       'X-API-KEY': key,
       'X-HWID': hwid,
@@ -121,6 +121,8 @@ class SumiAccountClient {
     _KeyHttpFailure? firstFailure;
     final links = <String>[];
     final subscriptionUrls = <String>[];
+    final servers = <SumiServer>[];
+    final seenServers = <String>{};
     DateTime? expiresAt;
     String? title;
     String? announcement;
@@ -129,10 +131,46 @@ class SumiAccountClient {
     int? totalBytes;
     final failures = <_KeyHttpFailure>[];
 
-    Future<void> collectFrom(Uri uri) async {
+    void addServers(List<SumiServer> parsed) {
+      for (final server in parsed) {
+        if (seenServers.add(server.id)) servers.add(server);
+      }
+    }
+
+    Future<bool> collectFrom(Uri uri) async {
       try {
         final response = await _get(uri, headers);
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        final body = utf8.decode(response.bodyBytes);
+        Object? decoded;
+        var isJson = true;
+        try {
+          decoded = jsonDecode(body);
+        } on FormatException {
+          isJson = false;
+        }
+        if (!isJson || decoded is String) {
+          final document = SubscriptionResponseParser.parse(
+            body: isJson ? (decoded as String) : body,
+            headers: response.headers,
+            sourceUrl: uri,
+          );
+          final parsed = VlessUriParser.parseMany(document.content);
+          addServers(parsed);
+          if (document.hasExpiryDirective) {
+            expiresAt ??= document.expiresAt;
+          }
+          if (document.hasTitleMetadata) title ??= document.title;
+          if (document.announcement != null) {
+            announcement ??= document.announcement;
+          }
+          if (document.hasUserInfo) {
+            uploadBytes ??= document.uploadBytes;
+            downloadBytes ??= document.downloadBytes;
+            final total = document.totalBytes;
+            totalBytes ??= total > 0 ? total : null;
+          }
+          return true;
+        }
         final fields = SumiAccountJsonParser.extract(decoded);
         links.addAll(fields.links);
         for (final url in fields.subscriptionUrls) {
@@ -144,25 +182,36 @@ class SumiAccountClient {
         uploadBytes ??= fields.uploadBytes;
         downloadBytes ??= fields.downloadBytes;
         totalBytes ??= fields.totalBytes;
+        return fields.links.isNotEmpty || fields.subscriptionUrls.isNotEmpty;
       } on _KeyHttpFailure catch (failure) {
         failures.add(failure);
         firstFailure ??= failure;
+        return false;
+      } on VlessParseException catch (error) {
+        failures.add(_KeyHttpFailure(null, error.message));
+        return false;
       } on FormatException {
-        failures.add(const _KeyHttpFailure(null, 'Сервис ключа вернул ответ в неизвестном формате.'));
+        failures.add(
+          const _KeyHttpFailure(null, 'Сервис ключа вернул ответ в неизвестном формате.'),
+        );
+        return false;
       }
     }
 
-    await collectFrom(_profileUri(baseUri, key));
+    for (final uri in _profileUris(baseUri, key)) {
+      await collectFrom(uri);
+      addServers(_parseLinks(links));
+      if (servers.isNotEmpty) break;
+    }
 
-    var servers = _parseLinks(links);
     if (servers.isEmpty && subscriptionUrls.isNotEmpty) {
       final downloaded = await _downloadSubscriptions(
         subscriptionUrls,
         baseUri,
         headers,
       );
-      if (downloaded.servers.isNotEmpty) {
-        servers = downloaded.servers;
+      addServers(downloaded.servers);
+      if (servers.isNotEmpty) {
         expiresAt ??= downloaded.expiresAt;
         title ??= downloaded.title;
         uploadBytes ??= downloaded.uploadBytes;
@@ -174,15 +223,15 @@ class SumiAccountClient {
 
     if (servers.isEmpty) {
       await collectFrom(_connectionListUri(baseUri));
-      servers = _parseLinks(links);
+      addServers(_parseLinks(links));
       if (servers.isEmpty && subscriptionUrls.isNotEmpty) {
         final downloaded = await _downloadSubscriptions(
           subscriptionUrls,
           baseUri,
           headers,
         );
-        if (downloaded.servers.isNotEmpty) {
-          servers = downloaded.servers;
+        addServers(downloaded.servers);
+        if (servers.isNotEmpty) {
           expiresAt ??= downloaded.expiresAt;
           title ??= downloaded.title;
           uploadBytes ??= downloaded.uploadBytes;
@@ -212,7 +261,7 @@ class SumiAccountClient {
     );
   }
 
-  Uri _profileUri(Uri baseUri, String key) {
+  List<Uri> _profileUris(Uri baseUri, String key) {
     if (profileUrlTemplate.isNotEmpty) {
       final uri = Uri.tryParse(
         profileUrlTemplate.replaceAll(
@@ -221,10 +270,18 @@ class SumiAccountClient {
         ),
       );
       if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
-        return uri;
+        return [uri];
       }
     }
-    return baseUri.resolve('/api/v2/public/subscription/profile');
+    final host = baseUri.host.toLowerCase();
+    if (host == 'sumibot.surf' || host.endsWith('.sumibot.surf')) {
+      final encoded = Uri.encodeComponent(key);
+      return [
+        baseUri.resolve('/sub/$encoded'),
+        baseUri.resolve('/api/sub/$encoded'),
+      ];
+    }
+    return [baseUri.resolve('/api/v2/public/subscription/profile')];
   }
 
   Uri _connectionListUri(Uri baseUri) =>
@@ -333,7 +390,7 @@ class SumiAccountClient {
       case 402:
         return 'Срок действия ключа истёк. Продлите подписку в @sumivpnbot.';
       case 404:
-        return 'Сервис ключа временно недоступен (HTTP 404). Повторите позже.';
+        return 'Ключ не найден. Проверьте ключ и повторите попытку.';
       case 429:
         return 'Слишком много запросов. Повторите попытку через минуту.';
       case 520:
