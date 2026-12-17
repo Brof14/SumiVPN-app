@@ -30,9 +30,10 @@ void main() {
       expect(SumiAccessKey.isValid('Ключ: $key'), isTrue);
     });
 
-    test('accepts only UUID keys', () {
+    test('accepts UUID and short access keys', () {
       expect(SumiAccessKey.isValid(key), isTrue);
       expect(SumiAccessKey.isValid('B831381D-6324-4D53-AD4F-8CDA48B30811'), isTrue);
+      expect(SumiAccessKey.isValid('7tbgGnYK'), isTrue);
       expect(SumiAccessKey.isValid(''), isFalse);
       expect(SumiAccessKey.isValid('not-a-key'), isFalse);
       expect(SumiAccessKey.isValid('b831381d-6324-4d53-ad4f-8cda48b3081'), isFalse);
@@ -41,6 +42,11 @@ void main() {
         SumiAccessKey.isValid('vless://b831381d-6324-4d53-ad4f-8cda48b30811@host'),
         isFalse,
       );
+    });
+
+    test('preserves short access key case', () {
+      expect(SumiAccessKey.normalize('  7tbgGnYK  '), '7tbgGnYK');
+      expect(SumiAccessKey.masked('7tbgGnYK'), '7tbgGnYK');
     });
 
     test('masks the key for the account card', () {
