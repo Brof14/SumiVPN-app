@@ -97,8 +97,8 @@ class SumiAccountClient {
     final key = SumiAccessKey.normalize(rawKey);
     if (!SumiAccessKey.isValid(key)) {
       throw const SumiAccountException(
-        'Ключ должен быть в формате UUID. Пример: '
-        'b831381d-6324-4d53-ad4f-8cda48b30811.',
+        'Ключ должен быть UUID или коротким кодом доступа. Пример: '
+        'b831381d-6324-4d53-ad4f-8cda48b30811 или 7tbgGnYK.',
       );
     }
 
@@ -390,7 +390,8 @@ class SumiAccountClient {
       case 402:
         return 'Срок действия ключа истёк. Продлите подписку в @sumivpnbot.';
       case 404:
-        return 'Ключ не найден. Проверьте ключ и повторите попытку.';
+        return 'Ключ не найден. Проверьте ключ и повторите попытку. '
+            'Если бот выдал короткий код, вставьте его целиком.';
       case 429:
         return 'Слишком много запросов. Повторите попытку через минуту.';
       case 520:

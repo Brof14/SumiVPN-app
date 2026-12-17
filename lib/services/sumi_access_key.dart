@@ -1,6 +1,7 @@
 /// Helpers for SumiVPN UUID access keys.
 ///
-/// A key has the canonical UUID form `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.
+/// A key can be a canonical UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) or
+/// a short subscription token issued by the bot, such as `7tbgGnYK`.
 class SumiAccessKey {
   SumiAccessKey._();
 
@@ -9,7 +10,7 @@ class SumiAccessKey {
   );
 
   static final RegExp _uuidInText = RegExp(
-    r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
+    r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
     caseSensitive: false,
   );
 
@@ -17,9 +18,10 @@ class SumiAccessKey {
 
   static final RegExp _whitespace = RegExp(r'\s+');
 
-  /// Extracts the UUID from [raw] and converts it to lower case.
+  /// Extracts the access key from [raw] and keeps its original case for short
+  /// tokens. UUIDs are converted to the canonical lower-case form.
   ///
-  /// Accepts a plain key, a key with spaces or braces, a key without hyphens,
+  /// Accepts a plain key, a key with spaces or braces, a UUID without hyphens,
   /// or a UUID inside a bot message. Share links are not accepted as keys.
   static String normalize(String raw) {
     final text = raw.trim();
@@ -28,17 +30,39 @@ class SumiAccessKey {
     }
     final match = _uuidInText.firstMatch(text);
     if (match != null) return match.group(0)!.toLowerCase();
-    final compact = text.replaceAll(RegExp(r'[^0-9a-fA-F]'), '').toLowerCase();
+    final compact = text.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
     if (_plainUuid.hasMatch(compact)) {
       return '${compact.substring(0, 8)}-${compact.substring(8, 12)}-'
           '${compact.substring(12, 16)}-${compact.substring(16, 20)}-'
           '${compact.substring(20)}';
     }
-    return text.toLowerCase().replaceAll(_whitespace, '');
+
+    // Short bot tokens are often pasted from a message such as
+    // "Ваш ключ: 7tbgGnYK". Keep the token, including its original case.
+    final tokenCandidate = RegExp(r'[A-Za-z0-9_]{4,}')
+        .allMatches(text)
+        .map((match) => match.group(0)!)
+        .firstWhere(
+          (candidate) => RegExp(r'\d').hasMatch(candidate),
+          orElse: () => '',
+        );
+    if (tokenCandidate.isNotEmpty) return tokenCandidate;
+
+    return text.replaceAll(_whitespace, '');
   }
 
-  /// Returns true when [raw] is a valid UUID access key.
-  static bool isValid(String raw) => _pattern.hasMatch(normalize(raw));
+  /// Returns true when [raw] is a valid UUID or short access key.
+  static bool isValid(String raw) {
+    final key = normalize(raw);
+    if (_pattern.hasMatch(key)) return true;
+    if (key.isEmpty ||
+        key.contains('://') ||
+        key.length < 4 ||
+        key.length > 128) {
+      return false;
+    }
+    return RegExp(r'^[A-Za-z0-9_]+$').hasMatch(key);
+  }
 
   /// Returns a short form for cards and labels.
   static String masked(String raw) {

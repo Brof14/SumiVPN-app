@@ -148,7 +148,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (!SumiAccessKey.isValid(key)) {
       setState(
         () => _error =
-            'Ключ должен быть в формате UUID. Пример: $sumiVpnKeyExample',
+            'Введите ключ доступа из бота. Пример: $sumiVpnKeyExample или 7tbgGnYK',
       );
       return;
     }
@@ -548,7 +548,7 @@ class KeyHelpScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
           children: [
             const Text(
-              'Ключ доступа бесплатно выдаёт Telegram-бот SumiVPN. Это UUID из букв, цифр и дефисов.',
+              'Ключ доступа бесплатно выдаёт Telegram-бот SumiVPN. Это UUID или короткий код из бота.',
               style: TextStyle(
                 color: SumiColors.textSecondary,
                 fontSize: 14,
