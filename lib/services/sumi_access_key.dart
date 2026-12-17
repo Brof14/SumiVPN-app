@@ -30,7 +30,7 @@ class SumiAccessKey {
     }
     final match = _uuidInText.firstMatch(text);
     if (match != null) return match.group(0)!.toLowerCase();
-    final compact = text.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+    final compact = text.replaceAll(RegExp(r'[^0-9a-fA-F]'), '').toLowerCase();
     if (_plainUuid.hasMatch(compact)) {
       return '${compact.substring(0, 8)}-${compact.substring(8, 12)}-'
           '${compact.substring(12, 16)}-${compact.substring(16, 20)}-'
