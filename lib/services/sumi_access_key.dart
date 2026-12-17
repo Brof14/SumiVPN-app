@@ -39,14 +39,23 @@ class SumiAccessKey {
 
     // Short bot tokens are often pasted from a message such as
     // "Ваш ключ: 7tbgGnYK". Keep the token, including its original case.
-    final tokenCandidate = RegExp(r'[A-Za-z0-9_]{4,}')
-        .allMatches(text)
-        .map((match) => match.group(0)!)
-        .firstWhere(
-          (candidate) => RegExp(r'\d').hasMatch(candidate),
-          orElse: () => '',
-        );
-    if (tokenCandidate.isNotEmpty) return tokenCandidate;
+    // Do not extract a token from a value that looks like a UUID, even when
+    // that UUID is incomplete or contains an invalid character.
+    final looksLikeUuid = RegExp(
+      r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}',
+    ).hasMatch(text);
+    if (!looksLikeUuid) {
+      final tokenCandidate = RegExp(r'[A-Za-z0-9_]{4,}')
+          .allMatches(text)
+          .map((match) => match.group(0)!)
+          .firstWhere(
+            (candidate) =>
+                RegExp(r'\d').hasMatch(candidate) &&
+                RegExp(r'[^0-9a-fA-F]').hasMatch(candidate),
+            orElse: () => '',
+          );
+      if (tokenCandidate.isNotEmpty) return tokenCandidate;
+    }
 
     return text.replaceAll(_whitespace, '');
   }
