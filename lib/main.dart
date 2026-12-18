@@ -109,7 +109,7 @@ class _SumiAppState extends State<SumiApp> {
       );
     }
 
-    if (!_controller.hasAccessKey) {
+    if (!_controller.hasServers) {
       return KeyEntryScreen(controller: _controller);
     }
 
