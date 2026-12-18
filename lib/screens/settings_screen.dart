@@ -330,7 +330,7 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(color: SumiColors.textPrimary),
             ),
             content: const Text(
-              'Ключ доступа и сохранённые серверы будут удалены с этого '
+              'Подписка и сохранённые серверы будут удалены с этого '
               'устройства. VPN будет отключён.',
               style: TextStyle(color: SumiColors.textSecondary, height: 1.4),
             ),
@@ -421,140 +421,48 @@ class _SettingsCard extends StatelessWidget {
 
 class _AccountCard extends StatelessWidget {
   const _AccountCard({required this.controller});
-
   final SumiController controller;
-
   @override
   Widget build(BuildContext context) {
-    final key = controller.accessKey;
-    final expiry = controller.accessExpiresAt;
-    final remaining = SumiAccessKey.formatRemaining(expiry);
-    final expired = expiry != null && !expiry.isAfter(DateTime.now().toUtc());
-    final subtitle = key.isEmpty
-        ? 'Ключ не указан'
-        : expiry == null
-            ? 'Срок действия не указан'
-            : remaining;
+    final subscription = controller.selectedSubscription;
+    final url = subscription?.url ?? '';
+    final expiry = subscription?.expiresAt;
+    final subtitle = subscription == null ? 'Подписка не добавлена' : expiry == null ? 'Срок действия не указан' : SumiAccessKey.formatRemaining(expiry);
     return _SettingsCard(
       padding: const EdgeInsets.fromLTRB(15, 14, 8, 14),
-      onTap: key.isEmpty ? null : () => _showFullKey(context, key),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: SumiColors.primary.withValues(alpha: 0.22),
-              boxShadow: [
-                BoxShadow(
-                  color: SumiColors.primary.withValues(alpha: 0.34),
-                  blurRadius: 16,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.vpn_key_rounded,
-              color: SumiColors.primaryGlow,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  key.isEmpty ? '—' : SumiAccessKey.masked(key),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SumiColors.textPrimary,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.1,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: expired ? SumiColors.error : SumiColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Скопировать ключ',
-            onPressed: key.isEmpty
-                ? null
-                : () async {
-                    await Clipboard.setData(ClipboardData(text: key));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Ключ доступа скопирован.')),
-                    );
-                  },
-            icon: const Icon(
-              Icons.copy_rounded,
-              color: SumiColors.primaryGlow,
-              size: 21,
-            ),
-          ),
-        ],
-      ),
+      onTap: url.isEmpty ? null : () => _showFullUrl(context, url),
+      child: Row(children: [
+        Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: SumiColors.primary.withValues(alpha: 0.22)), child: const Icon(Icons.link_rounded, color: SumiColors.primaryGlow, size: 22)),
+        const SizedBox(width: 13),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(subscription?.title ?? 'Нет активной подписки', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: SumiColors.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 3),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: SumiColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
+        ])),
+        IconButton(tooltip: 'Скопировать ссылку подписки', onPressed: url.isEmpty ? null : () async {
+          await Clipboard.setData(ClipboardData(text: url));
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ссылка подписки скопирована.')));
+        }, icon: const Icon(Icons.copy_rounded, color: SumiColors.primaryGlow, size: 21)),
+      ]),
     );
   }
-
-  Future<void> _showFullKey(BuildContext context, String key) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: SumiColors.surfaceRaised,
-        title: const Text(
-          'Ключ доступа',
-          style: TextStyle(color: SumiColors.textPrimary),
-        ),
-        content: SelectableText(
-          key,
-          style: const TextStyle(
-            color: SumiColors.textPrimary,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            fontFamily: 'monospace',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Закрыть'),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: key));
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Ключ доступа скопирован.')),
-              );
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: SumiColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.copy_rounded, size: 17),
-            label: const Text('Скопировать'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showFullUrl(BuildContext context, String url) async {
+    await showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      backgroundColor: SumiColors.surfaceRaised,
+      title: const Text('Ссылка подписки', style: TextStyle(color: SumiColors.textPrimary)),
+      content: SelectableText(url, style: const TextStyle(color: SumiColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600, fontFamily: 'monospace')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+        FilledButton.icon(onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: url));
+          if (!dialogContext.mounted) return;
+          Navigator.pop(dialogContext);
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ссылка подписки скопирована.')));
+        }, style: FilledButton.styleFrom(backgroundColor: SumiColors.primary, foregroundColor: Colors.white), icon: const Icon(Icons.copy_rounded, size: 17), label: const Text('Скопировать')),
+      ],
+    ));
   }
 }
 
