@@ -34,7 +34,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
   final FocusNode _focus = FocusNode();
   String? _error;
   bool _submitting = false;
-  bool _obscure = true;
+  bool _obscure = false;
   bool _telegramReturnPending = false;
 
   @override
@@ -91,7 +91,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (fromTelegram) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ключ из буфера подставлен. Нажмите «Продолжить».'),
+          content: Text('Ссылка из буфера подставлена. Нажмите «Продолжить».'),
         ),
       );
     }
@@ -513,7 +513,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                               ),
                               SizedBox(width: s(10)),
                               Text(
-                                'Войти через TG',
+                                'Получить ссылку в Telegram',
                                 style: TextStyle(
                                   fontSize: s(19),
                                   fontWeight: FontWeight.w700,
