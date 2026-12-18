@@ -16,7 +16,8 @@ const String sumiVpnBotUrl = 'https://t.me/sumivpnbot';
 const String sumiVpnChannelUrl = 'https://t.me/sumivpn';
 const String sumiVpnSupportUrl = 'https://t.me/sumisupport';
 const String sumiVpnSiteUrl = 'https://sumivpn.co';
-const String sumiVpnKeyExample = 'b831381d-6324-4d53-ad4f-8cda48b30811';
+const String sumiVpnKeyExample =
+    'https://sumibot.surf/sub/7tbgGnYK';
 
 /// First-launch screen that asks for the UUID access key.
 class KeyEntryScreen extends StatefulWidget {
@@ -148,7 +149,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (!SumiAccessKey.isValid(key)) {
       setState(
         () => _error =
-            'Введите ключ доступа из бота. Пример: $sumiVpnKeyExample или 7tbgGnYK',
+            'Введите ключ доступа или ссылку подписки. Пример: $sumiVpnKeyExample',
       );
       return;
     }
@@ -301,7 +302,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
                                       contentPadding: EdgeInsets.zero,
-                                      hintText: 'Введите ключ доступа',
+                                      hintText: 'Ключ или ссылка подписки',
                                       hintStyle: TextStyle(
                                         color: SumiColors.textSecondary
                                             .withValues(alpha: 0.9),

@@ -49,6 +49,36 @@ void main() {
       expect(SumiAccessKey.masked('7tbgGnYK'), '7tbgGnYK');
     });
 
+    test('extracts a key from a subscription URL', () {
+      expect(
+        SumiAccessKey.normalize('https://sumibot.surf/sub/7tbgGnYK'),
+        '7tbgGnYK',
+      );
+      expect(
+        SumiAccessKey.normalize('https://sumibot.surf/sub/7tbgGnYK/'),
+        '7tbgGnYK',
+      );
+      expect(
+        SumiAccessKey.normalize('https://sumibot.surf/api/sub/7tbgGnYK'),
+        '7tbgGnYK',
+      );
+      expect(
+        SumiAccessKey.normalize(
+          'https://sumibot.surf/sub/fd8105d9-6b6d-4308-81a2-b227921e8997',
+        ),
+        'fd8105d9-6b6d-4308-81a2-b227921e8997',
+      );
+      expect(
+        SumiAccessKey.isValid('https://sumibot.surf/sub/7tbgGnYK'),
+        isTrue,
+      );
+      expect(SumiAccessKey.isValid('https://sumibot.surf/sub/'), isFalse);
+      expect(
+        SumiAccessKey.isValid('https://sumibot.surf/other/7tbgGnYK'),
+        isFalse,
+      );
+    });
+
     test('masks the key for the account card', () {
       expect(
         SumiAccessKey.masked(key),

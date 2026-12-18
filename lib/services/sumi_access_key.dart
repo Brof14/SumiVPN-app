@@ -1,7 +1,8 @@
 /// Helpers for SumiVPN UUID access keys.
 ///
-/// A key can be a canonical UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) or
-/// a short subscription token issued by the bot, such as `7tbgGnYK`.
+/// A key can be a canonical UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`),
+/// a short subscription token such as `7tbgGnYK`, or a full subscription URL
+/// such as `https://sumibot.surf/sub/7tbgGnYK`.
 class SumiAccessKey {
   SumiAccessKey._();
 
@@ -22,10 +23,13 @@ class SumiAccessKey {
   /// tokens. UUIDs are converted to the canonical lower-case form.
   ///
   /// Accepts a plain key, a key with spaces or braces, a UUID without hyphens,
-  /// or a UUID inside a bot message. Share links are not accepted as keys.
+  /// a UUID inside a bot message, or a subscription URL with a `/sub/{key}`
+  /// path. Share links are not accepted as keys.
   static String normalize(String raw) {
     final text = raw.trim();
     if (text.contains('://')) {
+      final token = _tokenFromSubscriptionUrl(text);
+      if (token != null) return token;
       return text.toLowerCase().replaceAll(_whitespace, '');
     }
     final match = _uuidInText.firstMatch(text);
@@ -59,7 +63,31 @@ class SumiAccessKey {
     return text.replaceAll(_whitespace, '');
   }
 
-  /// Returns true when [raw] is a valid UUID or short access key.
+  static String? _tokenFromSubscriptionUrl(String text) {
+    final uri = Uri.tryParse(text);
+    if (uri == null) return null;
+    final scheme = uri.scheme.toLowerCase();
+    if ((scheme != 'http' && scheme != 'https') || uri.host.isEmpty) {
+      return null;
+    }
+    final segments = uri.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    for (var index = segments.length - 2; index >= 0; index--) {
+      if (segments[index].toLowerCase() != 'sub') continue;
+      final candidate = segments[index + 1].trim();
+      if (_pattern.hasMatch(candidate.toLowerCase())) {
+        return candidate.toLowerCase();
+      }
+      if (RegExp(r'^[A-Za-z0-9_]{4,128}$').hasMatch(candidate)) {
+        return candidate;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  /// Returns true when [raw] is a valid UUID, short key, or subscription URL.
   static bool isValid(String raw) {
     final key = normalize(raw);
     if (_pattern.hasMatch(key)) return true;
