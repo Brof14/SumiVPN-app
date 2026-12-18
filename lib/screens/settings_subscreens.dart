@@ -251,7 +251,7 @@ class AdvancedSettingsScreen extends StatelessWidget {
   final SumiController controller;
 
   Future<void> _refreshServers(BuildContext context) async {
-    if (controller.syncingKey) return;
+    if (controller.busy) return;
     if (controller.connected) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -260,7 +260,10 @@ class AdvancedSettingsScreen extends StatelessWidget {
       );
       return;
     }
-    final ok = await controller.syncKeyServers();
+    final subscription = controller.selectedSubscription;
+    final ok = subscription == null
+        ? false
+        : await controller.refreshSubscription(subscription.id);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -349,7 +352,7 @@ class AdvancedSettingsScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Обновить серверы по ключу',
+                                  'Обновить подписку',
                                   style: TextStyle(
                                     color: SumiColors.textPrimary,
                                     fontSize: 15.5,
@@ -358,7 +361,7 @@ class AdvancedSettingsScreen extends StatelessWidget {
                                 ),
                                 SizedBox(height: 3),
                                 Text(
-                                  'Загрузить список серверов и срок подписки заново.',
+                                  'Загрузить актуальный список серверов и параметры подписки.',
                                   style: TextStyle(
                                     color: SumiColors.textSecondary,
                                     fontSize: 12.5,
@@ -623,8 +626,8 @@ class HelpScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
               children: [
                 const Text(
-                  'Ключ доступа, подписку и подключение помогает настроить '
-                  'поддержка SumiVPN в Telegram.',
+                  'Ссылку подписки и подключение помогает настроить поддержка '
+                  'SumiVPN в Telegram.',
                   style: TextStyle(
                     color: SumiColors.textSecondary,
                     fontSize: 14,
@@ -677,17 +680,15 @@ class HelpScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 const _FaqCard(
-                  question: 'Где взять ключ?',
-                  answer: 'Откройте Telegram-бот @sumivpnbot, получите ключ '
-                      'доступа в формате UUID и вставьте его на первом экране '
-                      'приложения.',
+                  question: 'Где взять ссылку подписки?',
+                  answer: 'Откройте Telegram-бот @sumivpnbot, получите ссылку '
+                      'подписки и вставьте её на первом экране приложения.',
                 ),
                 const _FaqCard(
-                  question: 'Ключ не принимается',
-                  answer: 'Проверьте, что скопирован весь ключ целиком, вместе '
-                      'со всеми группами символов и дефисами. Если подписка '
-                      'закончилась, продлите её в боте и нажмите «Обновить '
-                      'серверы по ключу» в расширенных настройках.',
+                  question: 'Ссылка не принимается',
+                  answer: 'Проверьте, что скопирована полная HTTPS-ссылка. '
+                      'Если подписка закончилась, продлите её в боте и '
+                      'обновите подписку в расширенных настройках.',
                 ),
                 const _FaqCard(
                   question: 'VPN не подключается',
