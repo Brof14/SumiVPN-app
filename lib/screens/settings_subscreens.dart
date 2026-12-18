@@ -370,7 +370,7 @@ class AdvancedSettingsScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (controller.syncingKey)
+                          if (controller.busy)
                             const SizedBox(
                               width: 20,
                               height: 20,
@@ -695,7 +695,7 @@ class HelpScreen extends StatelessWidget {
                   answer: 'Проверьте подключение к интернету, выберите другой '
                       'сервер и разрешите приложению работу без ограничений в '
                       'настройках батареи. Если серверы не загружены, откройте '
-                      '«Настройки → Расширенные настройки» и обновите их по ключу.',
+                      '«Настройки → Расширенные настройки» и обновите подписку.',
                 ),
               ],
             ),
