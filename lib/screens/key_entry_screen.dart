@@ -70,7 +70,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _prefillFromClipboard({bool fromTelegram = false}) async {
     if (!mounted) return;
-    if (SumiAccessKey.isValid(_input.text)) return;
+    if (_isSubscriptionUrl(_input.text)) return;
     if (_input.text.trim().isNotEmpty && !fromTelegram) return;
     final key = await _readClipboardKey();
     if (!mounted) return;
@@ -131,13 +131,21 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     );
   }
 
+  bool _isSubscriptionUrl(String value) {
+    final uri = Uri.tryParse(value.trim());
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+  }
+
   Future<String?> _readClipboardKey() async {
     try {
       final data = await Clipboard.getData('text/plain');
       final raw = data?.text;
       if (raw == null) return null;
-      final normalized = SumiAccessKey.normalize(raw);
-      return SumiAccessKey.isValid(normalized) ? normalized : null;
+      final value = raw.trim();
+      return _isSubscriptionUrl(value) ? value : null;
     } catch (_) {
       return null;
     }
@@ -145,11 +153,11 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final key = SumiAccessKey.normalize(_input.text);
-    if (!SumiAccessKey.isValid(key)) {
+    final url = _input.text.trim();
+    if (!_isSubscriptionUrl(url)) {
       setState(
         () => _error =
-            'Введите ключ доступа или ссылку подписки. Пример: $sumiVpnKeyExample',
+            'Вставьте полную HTTPS-ссылку подписки. Например: $sumiVpnKeyExample',
       );
       return;
     }
@@ -158,7 +166,13 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       _error = null;
     });
     try {
-      await widget.controller.activateAccessKey(key);
+      final imported = await widget.controller.importText(url);
+      if (imported == 0 && mounted) {
+        setState(() {
+          _submitting = false;
+          _error = 'В подписке не найдено ни одного поддерживаемого сервера.';
+        });
+      }
     } on VlessParseException catch (error) {
       if (mounted) {
         setState(() {
@@ -188,7 +202,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   @override
   Widget build(BuildContext context) {
-    final valid = SumiAccessKey.isValid(_input.text);
+    final valid = _isSubscriptionUrl(_input.text);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return WinterScaffold(
       snowEnabled: widget.controller.snowEnabled,
@@ -231,7 +245,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                           ),
                           SizedBox(height: s(38)),
                           Text(
-                            'Вход по ключу доступа',
+                            'Добавление подписки',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: SumiColors.textPrimary,
@@ -243,7 +257,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                           ),
                           SizedBox(height: s(14)),
                           Text(
-                            'Уникальный ключ, выданный вам\nдля подключения',
+                            'Вставьте ссылку подписки SumiVPN\nдля загрузки серверов',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: SumiColors.textSecondary,
@@ -302,7 +316,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
                                       contentPadding: EdgeInsets.zero,
-                                      hintText: 'Ключ или ссылка подписки',
+                                      hintText: 'https://…/sub/…',
                                       hintStyle: TextStyle(
                                         color: SumiColors.textSecondary
                                             .withValues(alpha: 0.9),
