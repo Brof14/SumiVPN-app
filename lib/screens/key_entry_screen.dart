@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/sumi_access_key.dart';
 import '../services/sumi_controller.dart';
 import '../services/sumi_platform.dart';
 import '../services/vless_uri_parser.dart';
@@ -19,7 +18,7 @@ const String sumiVpnSiteUrl = 'https://sumivpn.co';
 const String sumiVpnKeyExample =
     'https://sumibot.surf/sub/7tbgGnYK';
 
-/// First-launch screen that asks for the UUID access key.
+/// First-launch screen for importing an HTTPS subscription URL.
 class KeyEntryScreen extends StatefulWidget {
   const KeyEntryScreen({super.key, required this.controller});
 
@@ -35,7 +34,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
   final FocusNode _focus = FocusNode();
   String? _error;
   bool _submitting = false;
-  bool _obscure = true;
+  bool _obscure = false;
   bool _telegramReturnPending = false;
 
   @override
@@ -70,7 +69,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _prefillFromClipboard({bool fromTelegram = false}) async {
     if (!mounted) return;
-    if (SumiAccessKey.isValid(_input.text)) return;
+    if (_isSubscriptionUrl(_input.text)) return;
     if (_input.text.trim().isNotEmpty && !fromTelegram) return;
     final key = await _readClipboardKey();
     if (!mounted) return;
@@ -79,7 +78,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Скопируйте ключ в боте @sumivpnbot и вернитесь в приложение.',
+              'Скопируйте ссылку подписки в боте @sumivpnbot и вернитесь в приложение.',
             ),
           ),
         );
@@ -92,7 +91,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (fromTelegram) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ключ из буфера подставлен. Нажмите «Продолжить».'),
+          content: Text('Ссылка из буфера подставлена. Нажмите «Продолжить».'),
         ),
       );
     }
@@ -131,13 +130,21 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     );
   }
 
+  bool _isSubscriptionUrl(String value) {
+    final uri = Uri.tryParse(value.trim());
+    return uri != null &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+  }
+
   Future<String?> _readClipboardKey() async {
     try {
       final data = await Clipboard.getData('text/plain');
       final raw = data?.text;
       if (raw == null) return null;
-      final normalized = SumiAccessKey.normalize(raw);
-      return SumiAccessKey.isValid(normalized) ? normalized : null;
+      final value = raw.trim();
+      return _isSubscriptionUrl(value) ? value : null;
     } catch (_) {
       return null;
     }
@@ -145,11 +152,11 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final key = SumiAccessKey.normalize(_input.text);
-    if (!SumiAccessKey.isValid(key)) {
+    final url = _input.text.trim();
+    if (!_isSubscriptionUrl(url)) {
       setState(
         () => _error =
-            'Введите ключ доступа или ссылку подписки. Пример: $sumiVpnKeyExample',
+            'Вставьте полную HTTPS-ссылку подписки. Например: $sumiVpnKeyExample',
       );
       return;
     }
@@ -158,7 +165,13 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       _error = null;
     });
     try {
-      await widget.controller.activateAccessKey(key);
+      final imported = await widget.controller.importText(url);
+      if (imported == 0 && mounted) {
+        setState(() {
+          _submitting = false;
+          _error = 'В подписке не найдено ни одного поддерживаемого сервера.';
+        });
+      }
     } on VlessParseException catch (error) {
       if (mounted) {
         setState(() {
@@ -170,7 +183,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = 'Не удалось сохранить ключ. Попробуйте ещё раз.';
+          _error = 'Не удалось импортировать подписку. Попробуйте ещё раз.';
         });
       }
     }
@@ -188,7 +201,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   @override
   Widget build(BuildContext context) {
-    final valid = SumiAccessKey.isValid(_input.text);
+    final valid = _isSubscriptionUrl(_input.text);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return WinterScaffold(
       snowEnabled: widget.controller.snowEnabled,
@@ -231,7 +244,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                           ),
                           SizedBox(height: s(38)),
                           Text(
-                            'Вход по ключу доступа',
+                            'Добавление подписки',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: SumiColors.textPrimary,
@@ -243,7 +256,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                           ),
                           SizedBox(height: s(14)),
                           Text(
-                            'Уникальный ключ, выданный вам\nдля подключения',
+                            'Вставьте ссылку подписки SumiVPN\nдля загрузки серверов',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: SumiColors.textSecondary,
@@ -280,14 +293,13 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                     autocorrect: false,
                                     enableSuggestions: false,
                                     enableIMEPersonalizedLearning: false,
-                                    keyboardType:
-                                        TextInputType.visiblePassword,
+                                    keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
                                     textCapitalization:
                                         TextCapitalization.none,
                                     onSubmitted: (_) => unawaited(_submit()),
                                     inputFormatters: [
-                                      LengthLimitingTextInputFormatter(256),
+                                      LengthLimitingTextInputFormatter(2048),
                                     ],
                                     style: TextStyle(
                                       color: SumiColors.textPrimary,
@@ -302,7 +314,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
                                       contentPadding: EdgeInsets.zero,
-                                      hintText: 'Ключ или ссылка подписки',
+                                      hintText: 'https://…/sub/…',
                                       hintStyle: TextStyle(
                                         color: SumiColors.textSecondary
                                             .withValues(alpha: 0.9),
@@ -314,7 +326,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                 ),
                                 IconButton(
                                   tooltip:
-                                      _obscure ? 'Показать ключ' : 'Скрыть ключ',
+                                      _obscure ? 'Показать ссылку' : 'Скрыть ссылку',
                                   onPressed: () =>
                                       setState(() => _obscure = !_obscure),
                                   icon: Icon(
@@ -382,7 +394,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                'Ключ можно получить на нашем сайте ',
+                                'Ссылку подписки можно получить на нашем сайте ',
                                 style: bodyStyle,
                               ),
                               GestureDetector(
@@ -500,7 +512,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                               ),
                               SizedBox(width: s(10)),
                               Text(
-                                'Войти через TG',
+                                'Получить ссылку в Telegram',
                                 style: TextStyle(
                                   fontSize: s(19),
                                   fontWeight: FontWeight.w700,
@@ -542,14 +554,14 @@ class KeyHelpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return WinterScaffold(
       snowEnabled: snowEnabled,
-      appBar: sumiAppBar(context, 'Где взять ключ?'),
+      appBar: sumiAppBar(context, 'Где взять ссылку подписки?'),
       body: SafeArea(
         top: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
           children: [
             const Text(
-              'Ключ доступа бесплатно выдаёт Telegram-бот SumiVPN. Это UUID или короткий код из бота.',
+              'Ссылку подписки SumiVPN можно получить в Telegram-боте. Вставьте её целиком — приложение само загрузит серверы и параметры подписки.',
               style: TextStyle(
                 color: SumiColors.textSecondary,
                 fontSize: 14,
@@ -564,13 +576,13 @@ class KeyHelpScreen extends StatelessWidget {
             ),
             const _InstructionStep(
               number: '2',
-              title: 'Получите свой ключ',
-              text: 'Бот покажет ключ доступа. Скопируйте его целиком — это и есть ключ для входа в приложение.',
+              title: 'Получите ссылку подписки',
+              text: 'Скопируйте выданную ботом HTTPS-ссылку подписки целиком.',
             ),
             const _InstructionStep(
               number: '3',
               title: 'Вернитесь в это приложение',
-              text: 'Вставьте скопированный ключ в поле на первом экране и нажмите «Продолжить».',
+              text: 'Вставьте ссылку в поле на первом экране и нажмите «Продолжить».',
             ),
             const SizedBox(height: 6),
             Container(
@@ -649,7 +661,7 @@ class KeyHelpScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Если ключ не принимается или подписка закончилась, напишите в поддержку @sumisupport в Telegram.',
+              'Если ссылка не открывается или подписка закончилась, напишите в поддержку @sumisupport в Telegram.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: SumiColors.textMuted,

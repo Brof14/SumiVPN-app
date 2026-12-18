@@ -74,6 +74,7 @@ class SumiController extends ChangeNotifier {
   SumiDns get dns => _dns;
   String get accessKey => _accessKey;
   bool get hasAccessKey => _accessKey.isNotEmpty;
+  bool get hasServers => _servers.isNotEmpty;
   DateTime? get accessExpiresAt {
     if (_accountExpiresAt != null) return _accountExpiresAt;
     for (final subscription in _subscriptions) {
@@ -190,7 +191,43 @@ class SumiController extends ChangeNotifier {
       _accessKey = SumiAccessKey.normalize(
         await _storage.read(key: _accessKeyKey) ?? '',
       );
-      if (!SumiAccessKey.isValid(_accessKey)) _accessKey = '';
+      if (SumiAccessKey.isValid(_accessKey)) {
+        final legacyIndex = _subscriptions.indexWhere(
+          (item) => item.id == keySubscriptionId,
+        );
+        if (legacyIndex >= 0) {
+          final legacy = _subscriptions[legacyIndex];
+          _subscriptions[legacyIndex] = SumiSubscription(
+            id: legacy.id,
+            url: 'https://sumibot.surf/sub/${Uri.encodeComponent(_accessKey)}',
+            title: legacy.title,
+            serverIds: legacy.serverIds,
+            updatedAt: legacy.updatedAt,
+            uploadBytes: legacy.uploadBytes,
+            downloadBytes: legacy.downloadBytes,
+            totalBytes: legacy.totalBytes,
+            hasUserInfo: legacy.hasUserInfo,
+            expiresAt: legacy.expiresAt,
+            updateIntervalHours: legacy.updateIntervalHours,
+            webPageUrl: legacy.webPageUrl,
+            supportUrl: legacy.supportUrl,
+            announcement: legacy.announcement,
+            announcementButtonText: legacy.announcementButtonText,
+            announcementButtonUrl: legacy.announcementButtonUrl,
+            expireNotificationsEnabled: legacy.expireNotificationsEnabled,
+            renewUrl: legacy.renewUrl,
+          );
+          await _storage.write(
+            key: _subscriptionsKey,
+            value: jsonEncode(
+              _subscriptions.map((item) => item.toJson()).toList(),
+            ),
+          );
+        }
+      }
+      _accessKey = '';
+      await _storage.delete(key: _accessKeyKey);
+      await _storage.delete(key: _accountExpiresKey);
       _accountExpiresAt =
           DateTime.tryParse(await _storage.read(key: _accountExpiresKey) ?? '')
               ?.toUtc();
@@ -251,11 +288,7 @@ class SumiController extends ChangeNotifier {
     } finally {
       _initializing = false;
       notifyListeners();
-      if (_accessKey.isNotEmpty && _servers.isEmpty) {
-        unawaited(syncKeyServers());
-      } else {
-        unawaited(refreshDueSubscriptions());
-      }
+      unawaited(refreshDueSubscriptions());
     }
   }
 
@@ -613,6 +646,12 @@ class SumiController extends ChangeNotifier {
 
     final id = previous?.id ??
         DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    if (parsedServers.isEmpty) {
+      throw const VlessParseException(
+        'Подписка загрузилась, но в ней нет поддерживаемых конфигураций VPN.',
+      );
+    }
+
     final imported = parsedServers
         .map(
           (server) => server.copyWith(

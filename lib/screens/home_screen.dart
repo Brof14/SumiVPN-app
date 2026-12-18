@@ -45,11 +45,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(controller.refreshDueSubscriptions());
-      if (controller.keySyncError != null &&
-          !controller.syncingKey &&
-          controller.hasAccessKey) {
-        unawaited(controller.syncKeyServers());
-      }
     }
   }
 
@@ -131,7 +126,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                               : server == null
                                                   ? (controller.syncingKey
                                                       ? 'Загружаем серверы…'
-                                                      : 'Серверы не загружены')
+                                                      : 'Добавьте ссылку подписки')
                                                   : 'Нажмите, чтобы подключиться',
                                       style: const TextStyle(
                                         color: SumiColors.textSecondary,
@@ -157,7 +152,7 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                       : 'Повторить',
                                   onAction: controller.syncingKey
                                       ? null
-                                      : controller.syncKeyServers,
+                                      : controller.refreshDueSubscriptions,
                                 ),
                               ],
                               SizedBox(height: (compact ? 70 : 140) * scale),
@@ -166,10 +161,10 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                 servers: controller.servers,
                                 selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
-                                onEmptyTap: controller.syncKeyServers,
+                                onEmptyTap: () => _openServerPicker(),
                                 emptyLabel: controller.syncingKey
                                     ? 'Загружаем серверы…'
-                                    : 'Загрузить серверы',
+                                    : 'Добавить подписку',
                                 emptyBusy: controller.syncingKey,
                               ),
                             ],
