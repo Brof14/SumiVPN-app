@@ -162,10 +162,10 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
                                 servers: controller.servers,
                                 selectedServerId: server?.id,
                                 onSelect: controller.selectServer,
-                                onEmptyTap: controller.syncKeyServers,
+                                onEmptyTap: () => _openServerPicker(),
                                 emptyLabel: controller.syncingKey
                                     ? 'Загружаем серверы…'
-                                    : 'Обновить подписки',
+                                    : 'Добавить подписку',
                                 emptyBusy: controller.syncingKey,
                               ),
                             ],
