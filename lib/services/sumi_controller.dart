@@ -10,6 +10,7 @@ import 'package:flutter_singbox_client/flutter_singbox_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
+import '../app_version.dart';
 import '../models/sumi_server.dart';
 import '../models/sumi_subscription.dart';
 import 'singbox_config_builder.dart';
@@ -292,8 +293,8 @@ class SumiController extends ChangeNotifier {
     }
   }
 
-  /// Validates and stores a UUID access key, then loads servers for it in the
-  /// background. The key screen switches to the home screen immediately.
+  /// Validates and stores an access key, then loads its servers and metadata.
+  /// Throws [VlessParseException] when the server list cannot be loaded.
   Future<void> activateAccessKey(String raw) async {
     final key = SumiAccessKey.normalize(raw);
     if (!SumiAccessKey.isValid(key)) {
@@ -331,7 +332,13 @@ class SumiController extends ChangeNotifier {
       _selectedServerId = nextSelected;
     }
     notifyListeners();
-    unawaited(syncKeyServers());
+    final loaded = await syncKeyServers();
+    if (!loaded) {
+      throw VlessParseException(
+        _keySyncError ??
+            'Не удалось загрузить серверы по ключу. Повторите попытку.',
+      );
+    }
   }
 
   /// Fetches servers and subscription metadata for the stored access key.
@@ -739,8 +746,8 @@ class SumiController extends ChangeNotifier {
 
         final request = http.Request('GET', uri)
           ..followRedirects = false
-          ..headers['User-Agent'] = 'SumiVPN/1.0 (Android; sing-box)'
-          ..headers['Accept'] = 'text/plain, application/json, */*;q=0.8';
+          ..headers['User-Agent'] = 'SumiVPN/$appVersion (Android)'
+          ..headers['Accept'] = 'text/plain, */*;q=0.8';
 
         final response = await client
             .send(request)
@@ -784,6 +791,13 @@ class SumiController extends ChangeNotifier {
           for (final entry in response.headers.entries)
             entry.key.toLowerCase(): entry.value,
         };
+        if ((headers['content-type'] ?? '').toLowerCase().contains('text/html')) {
+          await response.stream.drain();
+          throw const VlessParseException(
+            'Сервер подписки вернул веб-страницу вместо данных. '
+            'Проверьте ссылку подписки или повторите попытку позже.',
+          );
+        }
         final bytes = BytesBuilder(copy: false);
         var receivedBytes = 0;
         try {
@@ -804,10 +818,16 @@ class SumiController extends ChangeNotifier {
             bytes.add(chunk);
           }
 
-          return _DownloadedSubscription(
-            body: utf8.decode(bytes.takeBytes(), allowMalformed: false),
-            headers: headers,
-          );
+          final body = utf8.decode(bytes.takeBytes(), allowMalformed: false);
+          final leading = body.trimLeft().toLowerCase();
+          if (leading.startsWith('<!doctype html') ||
+              leading.startsWith('<html')) {
+            throw const VlessParseException(
+              'Сервер подписки вернул веб-страницу вместо данных. '
+              'Проверьте ссылку подписки или повторите попытку позже.',
+            );
+          }
+          return _DownloadedSubscription(body: body, headers: headers);
         } on FormatException {
           throw const VlessParseException(
             'Сервер подписки вернул данные в неизвестной кодировке.',
@@ -825,6 +845,18 @@ class SumiController extends ChangeNotifier {
     } on TimeoutException {
       throw const VlessParseException(
         'Превышено время ожидания ответа сервера подписки.',
+      );
+    } on SocketException {
+      throw const VlessParseException(
+        'Нет связи с сервером подписки. Проверьте интернет и повторите попытку.',
+      );
+    } on HandshakeException {
+      throw const VlessParseException(
+        'Не удалось установить защищённое соединение с сервером подписки.',
+      );
+    } on http.ClientException {
+      throw const VlessParseException(
+        'Нет связи с сервером подписки. Проверьте интернет и повторите попытку.',
       );
     } finally {
       client.close();
