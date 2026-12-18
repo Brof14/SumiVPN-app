@@ -121,6 +121,30 @@ void main() {
       );
     });
 
+    test('accepts a full subscription URL and loads its servers', () async {
+      late http.Request captured;
+      final client = SumiAccountClient(
+        apiBase: 'https://sumibot.surf',
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response(
+            base64Encode(utf8.encode(link)),
+            200,
+            headers: {'content-type': 'text/plain; charset=utf-8'},
+          );
+        }),
+      );
+
+      final snapshot = await client.fetch(
+        'https://sumibot.surf/sub/7tbgGnYK',
+      );
+
+      expect(captured.url.toString(), 'https://sumibot.surf/sub/7tbgGnYK');
+      expect(captured.headers['X-Access-Key'], '7tbgGnYK');
+      expect(snapshot.servers, hasLength(1));
+      expect(snapshot.servers.first.name, 'Finland');
+    });
+
     test('reports a missing key on sumibot.surf', () async {
       final client = SumiAccountClient(
         apiBase: 'https://sumibot.surf',

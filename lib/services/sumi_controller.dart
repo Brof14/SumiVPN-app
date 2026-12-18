@@ -265,8 +265,8 @@ class SumiController extends ChangeNotifier {
     final key = SumiAccessKey.normalize(raw);
     if (!SumiAccessKey.isValid(key)) {
       throw const VlessParseException(
-        'Ключ должен быть UUID или коротким кодом доступа. Пример: '
-        'b831381d-6324-4d53-ad4f-8cda48b30811 или 7tbgGnYK.',
+        'Ключ должен быть UUID, коротким кодом доступа или ссылкой подписки. '
+        'Пример: https://sumibot.surf/sub/7tbgGnYK.',
       );
     }
     if (connected) await _client.disconnect();
