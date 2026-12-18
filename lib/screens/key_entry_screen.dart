@@ -293,14 +293,13 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                     autocorrect: false,
                                     enableSuggestions: false,
                                     enableIMEPersonalizedLearning: false,
-                                    keyboardType:
-                                        TextInputType.visiblePassword,
+                                    keyboardType: TextInputType.url,
                                     textInputAction: TextInputAction.done,
                                     textCapitalization:
                                         TextCapitalization.none,
                                     onSubmitted: (_) => unawaited(_submit()),
                                     inputFormatters: [
-                                      LengthLimitingTextInputFormatter(256),
+                                      LengthLimitingTextInputFormatter(2048),
                                     ],
                                     style: TextStyle(
                                       color: SumiColors.textPrimary,
