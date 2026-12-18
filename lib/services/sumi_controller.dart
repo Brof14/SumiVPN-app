@@ -74,6 +74,7 @@ class SumiController extends ChangeNotifier {
   SumiDns get dns => _dns;
   String get accessKey => _accessKey;
   bool get hasAccessKey => _accessKey.isNotEmpty;
+  bool get hasServers => _servers.isNotEmpty;
   DateTime? get accessExpiresAt {
     if (_accountExpiresAt != null) return _accountExpiresAt;
     for (final subscription in _subscriptions) {
@@ -251,11 +252,7 @@ class SumiController extends ChangeNotifier {
     } finally {
       _initializing = false;
       notifyListeners();
-      if (_accessKey.isNotEmpty && _servers.isEmpty) {
-        unawaited(syncKeyServers());
-      } else {
-        unawaited(refreshDueSubscriptions());
-      }
+      unawaited(refreshDueSubscriptions());
     }
   }
 
@@ -613,6 +610,12 @@ class SumiController extends ChangeNotifier {
 
     final id = previous?.id ??
         DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    if (parsedServers.isEmpty) {
+      throw const VlessParseException(
+        'Подписка загрузилась, но в ней нет поддерживаемых конфигураций VPN.',
+      );
+    }
+
     final imported = parsedServers
         .map(
           (server) => server.copyWith(
