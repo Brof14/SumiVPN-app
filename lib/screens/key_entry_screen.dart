@@ -395,7 +395,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                'Ключ можно получить на нашем сайте ',
+                                'Ссылку подписки можно получить на нашем сайте ',
                                 style: bodyStyle,
                               ),
                               GestureDetector(
