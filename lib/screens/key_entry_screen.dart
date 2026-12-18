@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/sumi_access_key.dart';
 import '../services/sumi_controller.dart';
 import '../services/sumi_platform.dart';
 import '../services/vless_uri_parser.dart';
@@ -19,7 +18,7 @@ const String sumiVpnSiteUrl = 'https://sumivpn.co';
 const String sumiVpnKeyExample =
     'https://sumibot.surf/sub/7tbgGnYK';
 
-/// First-launch screen that asks for the UUID access key.
+/// First-launch screen for importing an HTTPS subscription URL.
 class KeyEntryScreen extends StatefulWidget {
   const KeyEntryScreen({super.key, required this.controller});
 
@@ -79,7 +78,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Скопируйте ключ в боте @sumivpnbot и вернитесь в приложение.',
+              'Скопируйте ссылку подписки в боте @sumivpnbot и вернитесь в приложение.',
             ),
           ),
         );
@@ -184,7 +183,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = 'Не удалось сохранить ключ. Попробуйте ещё раз.';
+          _error = 'Не удалось импортировать подписку. Попробуйте ещё раз.';
         });
       }
     }
@@ -328,7 +327,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                 ),
                                 IconButton(
                                   tooltip:
-                                      _obscure ? 'Показать ключ' : 'Скрыть ключ',
+                                      _obscure ? 'Показать ссылку' : 'Скрыть ссылку',
                                   onPressed: () =>
                                       setState(() => _obscure = !_obscure),
                                   icon: Icon(
@@ -556,14 +555,14 @@ class KeyHelpScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return WinterScaffold(
       snowEnabled: snowEnabled,
-      appBar: sumiAppBar(context, 'Где взять ключ?'),
+      appBar: sumiAppBar(context, 'Где взять ссылку подписки?'),
       body: SafeArea(
         top: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
           children: [
             const Text(
-              'Ключ доступа бесплатно выдаёт Telegram-бот SumiVPN. Это UUID или короткий код из бота.',
+              'Ссылку подписки SumiVPN можно получить в Telegram-боте. Вставьте её целиком — приложение само загрузит серверы и параметры подписки.',
               style: TextStyle(
                 color: SumiColors.textSecondary,
                 fontSize: 14,
@@ -578,13 +577,13 @@ class KeyHelpScreen extends StatelessWidget {
             ),
             const _InstructionStep(
               number: '2',
-              title: 'Получите свой ключ',
-              text: 'Бот покажет ключ доступа. Скопируйте его целиком — это и есть ключ для входа в приложение.',
+              title: 'Получите ссылку подписки',
+              text: 'Скопируйте выданную ботом HTTPS-ссылку подписки целиком.',
             ),
             const _InstructionStep(
               number: '3',
               title: 'Вернитесь в это приложение',
-              text: 'Вставьте скопированный ключ в поле на первом экране и нажмите «Продолжить».',
+              text: 'Вставьте ссылку в поле на первом экране и нажмите «Продолжить».',
             ),
             const SizedBox(height: 6),
             Container(
@@ -663,7 +662,7 @@ class KeyHelpScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Если ключ не принимается или подписка закончилась, напишите в поддержку @sumisupport в Telegram.',
+              'Если ссылка не открывается или подписка закончилась, напишите в поддержку @sumisupport в Telegram.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: SumiColors.textMuted,
