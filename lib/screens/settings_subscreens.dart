@@ -270,7 +270,7 @@ class AdvancedSettingsScreen extends StatelessWidget {
         content: Text(
           ok
               ? 'Серверы и срок подписки обновлены.'
-              : controller.keySyncError ?? 'Не удалось обновить серверы.',
+              : controller.lastError ?? 'Не удалось обновить подписку.',
         ),
       ),
     );
