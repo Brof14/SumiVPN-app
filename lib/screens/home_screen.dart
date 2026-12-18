@@ -45,7 +45,6 @@ class _SumiHomeScreenState extends State<SumiHomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(controller.refreshDueSubscriptions());
-
     }
   }
 
