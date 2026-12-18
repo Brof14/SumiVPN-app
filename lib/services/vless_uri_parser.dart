@@ -38,6 +38,8 @@ class VlessUriParser {
     if (utf8.encode(text).length > _maxInputBytes) {
       throw const VlessParseException('Размер распакованной подписки превышает 16 МБ.');
     }
+    final singboxServers = _tryParseSingboxJson(text);
+    if (singboxServers != null) return singboxServers;
     final lines = text.split(RegExp(r'[\r\n]+'));
     if (lines.length > _maxLines) {
       throw const VlessParseException('Подписка содержит слишком много строк.');
@@ -549,6 +551,324 @@ class VlessUriParser {
       uuid: uuid,
       protocol: protocol,
       parameters: parameters,
+    );
+  }
+
+  static List<SumiServer>? _tryParseSingboxJson(String text) {
+    if (text.isEmpty) return null;
+    final first = text[0];
+    if (first != '{' && first != '[') return null;
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+    final configs = <Map<String, dynamic>>[];
+    if (decoded is Map) {
+      configs.add(Map<String, dynamic>.from(decoded));
+    } else if (decoded is List) {
+      for (final item in decoded) {
+        if (item is Map) configs.add(Map<String, dynamic>.from(item));
+      }
+    }
+    if (!configs.any((config) => config['outbounds'] is List)) return null;
+
+    final servers = <SumiServer>[];
+    final seen = <String>{};
+    String? firstError;
+    for (final config in configs) {
+      final rawOutbounds = config['outbounds'];
+      if (rawOutbounds is! List) continue;
+      for (final item in rawOutbounds) {
+        if (item is! Map) continue;
+        try {
+          final server = _parseSingboxOutbound(
+            Map<String, dynamic>.from(item),
+          );
+          if (server == null) continue;
+          if (!seen.add(server.id)) continue;
+          if (servers.length >= _maxServers) {
+            throw const VlessParseException(
+              'Подписка содержит больше 256 серверов.',
+            );
+          }
+          servers.add(server);
+        } on VlessParseException catch (error) {
+          firstError ??= error.message;
+        }
+      }
+    }
+    if (servers.isEmpty) {
+      throw VlessParseException(
+        firstError ??
+            'В подписке не найдено поддерживаемых серверов. Проверьте формат ссылки у провайдера.',
+      );
+    }
+    return servers;
+  }
+
+  static SumiServer? _parseSingboxOutbound(Map<String, dynamic> outbound) {
+    final type = (outbound['type'] ?? '').toString().trim().toLowerCase();
+    final String? protocol;
+    switch (type) {
+      case 'shadowsocks':
+      case 'ss':
+        protocol = 'shadowsocks';
+      case 'hysteria2':
+      case 'hy2':
+        protocol = 'hysteria2';
+      case 'vless':
+      case 'vmess':
+      case 'trojan':
+      case 'tuic':
+      case 'socks':
+      case 'http':
+        protocol = type;
+      default:
+        return null;
+    }
+    final host = _validateHost(
+      (outbound['server'] ?? '').toString(),
+      'sing-box',
+    );
+    final port = _readNumericPort(outbound['server_port'], 'sing-box');
+    final name = (outbound['tag'] ?? '').toString().trim();
+    final parameters = <String, String>{};
+    void put(String key, String value) {
+      if (value.isNotEmpty) parameters[key] = value;
+    }
+
+    var security = const {'trojan', 'hysteria2', 'tuic'}.contains(protocol)
+        ? 'tls'
+        : 'none';
+    final rawTls = outbound['tls'];
+    if (rawTls is Map && rawTls.isNotEmpty) {
+      final tls = Map<String, dynamic>.from(rawTls);
+      final enabled = tls['enabled'] == true ||
+          (!tls.containsKey('enabled') &&
+              (tls.containsKey('server_name') ||
+                  tls.containsKey('reality') ||
+                  tls.containsKey('utls') ||
+                  tls.containsKey('alpn') ||
+                  tls.containsKey('insecure')));
+      if (!enabled) {
+        security = 'none';
+      } else {
+        final rawReality = tls['reality'];
+        final reality = rawReality is Map
+            ? Map<String, dynamic>.from(rawReality)
+            : null;
+        final publicKey = (reality?['public_key'] ?? '').toString().trim();
+        final isReality =
+            reality != null && reality['enabled'] != false && publicKey.isNotEmpty;
+        security = isReality ? 'reality' : 'tls';
+        put('sni', (tls['server_name'] ?? '').toString());
+        final rawUtls = tls['utls'];
+        if (rawUtls is Map) {
+          final utls = Map<String, dynamic>.from(rawUtls);
+          if (utls['enabled'] != false) {
+            put('fp', (utls['fingerprint'] ?? '').toString());
+          }
+        }
+        final alpn = tls['alpn'];
+        if (alpn is List) {
+          put(
+            'alpn',
+            alpn
+                .map((item) => item.toString().trim())
+                .where((item) => item.isNotEmpty)
+                .join(','),
+          );
+        }
+        if (tls['insecure'] == true) put('allowinsecure', 'true');
+        if (isReality) {
+          put('pbk', publicKey);
+          put('sid', (reality['short_id'] ?? '').toString());
+        }
+      }
+    }
+    put('security', security);
+
+    final rawTransport = outbound['transport'];
+    if (rawTransport is Map) {
+      final transport = Map<String, dynamic>.from(rawTransport);
+      final transportType =
+          (transport['type'] ?? '').toString().trim().toLowerCase();
+      put('type', transportType);
+      put('path', (transport['path'] ?? '').toString());
+      var hostValue = '';
+      final rawHost = transport['host'];
+      if (rawHost is List) {
+        hostValue = rawHost
+            .map((item) => item.toString().trim())
+            .where((item) => item.isNotEmpty)
+            .join(',');
+      } else {
+        hostValue = (rawHost ?? '').toString();
+      }
+      final rawHeaders = transport['headers'];
+      if (rawHeaders is Map && hostValue.isEmpty) {
+        for (final entry in rawHeaders.entries) {
+          if (entry.key.toString().toLowerCase() != 'host') continue;
+          final value = entry.value;
+          hostValue = value is List
+              ? value.map((item) => item.toString()).join(',')
+              : value.toString();
+          break;
+        }
+      }
+      put('host', hostValue);
+      put('servicename', (transport['service_name'] ?? '').toString());
+      final maxEarlyData = transport['max_early_data'];
+      if (maxEarlyData is num && maxEarlyData > 0) {
+        put('ed', maxEarlyData.toInt().toString());
+      }
+      put(
+        'eh',
+        (transport['early_data_header_name'] ?? '').toString(),
+      );
+    }
+
+    var uuid = '';
+    var identity = '';
+    switch (protocol) {
+      case 'vless':
+        uuid = (outbound['uuid'] ?? '').toString().trim();
+        if (!_uuidPattern.hasMatch(uuid)) {
+          throw const VlessParseException(
+            'В VLESS-конфигурации указан некорректный UUID.',
+          );
+        }
+        put('flow', (outbound['flow'] ?? '').toString().trim().toLowerCase());
+        put(
+          'packet_encoding',
+          (outbound['packet_encoding'] ?? '').toString().trim().toLowerCase(),
+        );
+        identity = uuid;
+      case 'vmess':
+        uuid = (outbound['uuid'] ?? '').toString().trim();
+        if (!_uuidPattern.hasMatch(uuid)) {
+          throw const VlessParseException(
+            'В VMess-конфигурации указан некорректный UUID.',
+          );
+        }
+        put(
+          'alter_id',
+          (outbound['alter_id'] ?? outbound['alterId'] ?? '0').toString(),
+        );
+        put('encryption', (outbound['security'] ?? 'auto').toString());
+        put(
+          'packet_encoding',
+          (outbound['packet_encoding'] ?? '').toString().trim().toLowerCase(),
+        );
+        identity = uuid;
+      case 'trojan':
+        final password = (outbound['password'] ?? '').toString();
+        if (password.isEmpty) {
+          throw const VlessParseException(
+            'В Trojan-конфигурации отсутствует пароль.',
+          );
+        }
+        put('password', password);
+        identity = password;
+      case 'shadowsocks':
+        final method = (outbound['method'] ?? '').toString().trim().toLowerCase();
+        final password = (outbound['password'] ?? '').toString();
+        if (method.isEmpty || password.isEmpty) {
+          throw const VlessParseException(
+            'В Shadowsocks-конфигурации не хватает метода или пароля.',
+          );
+        }
+        put('method', method);
+        put('password', password);
+        put('plugin_name', (outbound['plugin'] ?? '').toString());
+        put('plugin_opts', (outbound['plugin_opts'] ?? '').toString());
+        identity = '$method:$password';
+      case 'hysteria2':
+        final password = (outbound['password'] ?? '').toString();
+        if (password.isEmpty) {
+          throw const VlessParseException(
+            'В Hysteria2-конфигурации отсутствует пароль.',
+          );
+        }
+        put('password', password);
+        final rawObfs = outbound['obfs'];
+        if (rawObfs is Map) {
+          final obfs = Map<String, dynamic>.from(rawObfs);
+          put('obfs', (obfs['type'] ?? '').toString());
+          put('obfs-password', (obfs['password'] ?? '').toString());
+        }
+        put('up', (outbound['up_mbps'] ?? '').toString());
+        put('down', (outbound['down_mbps'] ?? '').toString());
+        final rawPorts = outbound['server_ports'];
+        if (rawPorts is List) {
+          put(
+            'mport',
+            rawPorts
+                .map((item) => item.toString().trim())
+                .where((item) => item.isNotEmpty)
+                .join(','),
+          );
+        }
+        put('hop_interval', (outbound['hop_interval'] ?? '').toString());
+        identity = password;
+      case 'tuic':
+        uuid = (outbound['uuid'] ?? '').toString().trim();
+        if (!_uuidPattern.hasMatch(uuid)) {
+          throw const VlessParseException(
+            'В TUIC-конфигурации указан некорректный UUID.',
+          );
+        }
+        final password = (outbound['password'] ?? '').toString();
+        if (password.isEmpty) {
+          throw const VlessParseException(
+            'В TUIC-конфигурации отсутствует пароль.',
+          );
+        }
+        put('password', password);
+        put(
+          'congestion_control',
+          (outbound['congestion_control'] ?? 'bbr').toString(),
+        );
+        put('udp_relay_mode', (outbound['udp_relay_mode'] ?? 'native').toString());
+        if (outbound['zero_rtt_handshake'] == true) {
+          put('zero_rtt_handshake', 'true');
+        }
+        put('heartbeat', (outbound['heartbeat'] ?? '').toString());
+        identity = '$uuid:$password';
+      case 'socks':
+        final version = (outbound['version'] ?? '5').toString().trim();
+        put('version', version.isEmpty ? '5' : version);
+        final username = (outbound['username'] ?? '').toString();
+        final password = (outbound['password'] ?? '').toString();
+        put('username', username);
+        put('password', password);
+        identity = '$username:$password';
+      case 'http':
+        final username = (outbound['username'] ?? '').toString();
+        final password = (outbound['password'] ?? '').toString();
+        put('username', username);
+        put('password', password);
+        identity = '$username:$password';
+    }
+
+    final scheme = protocol == 'shadowsocks' ? 'ss' : protocol;
+    final uri = Uri(
+      scheme: scheme,
+      host: host,
+      port: port,
+      fragment: name.isEmpty ? null : name,
+    );
+    return _createServer(
+      protocol: protocol,
+      uri: uri,
+      host: host,
+      port: port,
+      uuid: uuid,
+      parameters: parameters,
+      name: name.isEmpty ? host : name,
+      identity: identity,
     );
   }
 

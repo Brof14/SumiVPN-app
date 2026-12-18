@@ -109,7 +109,7 @@ class SumiAccountClient {
       'X-HWID': hwid,
       'X-App-Version': '$appVersion+$appBuild',
       'X-Platform': 'android',
-      'User-Agent': 'SumiVPN/$appVersion (Android; sing-box)',
+      'User-Agent': 'SumiVPN/$appVersion (Android)',
     };
     final baseUri = Uri.tryParse(_apiBase);
     if (baseUri == null || baseUri.host.isEmpty) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/sumi_access_key.dart';
 import '../services/sumi_controller.dart';
 import '../services/sumi_platform.dart';
 import '../services/vless_uri_parser.dart';
@@ -69,7 +70,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _prefillFromClipboard({bool fromTelegram = false}) async {
     if (!mounted) return;
-    if (_isSubscriptionUrl(_input.text)) return;
+    if (_isAcceptedInput(_input.text)) return;
     if (_input.text.trim().isNotEmpty && !fromTelegram) return;
     final key = await _readClipboardKey();
     if (!mounted) return;
@@ -78,7 +79,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Скопируйте ссылку подписки в боте @sumivpnbot и вернитесь в приложение.',
+              'Скопируйте ссылку подписки или ключ в боте @sumivpnbot и вернитесь в приложение.',
             ),
           ),
         );
@@ -91,7 +92,9 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
     if (fromTelegram) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ссылка из буфера подставлена. Нажмите «Продолжить».'),
+          content: Text(
+            'Данные из буфера подставлены. Нажмите «Продолжить».',
+          ),
         ),
       );
     }
@@ -138,13 +141,25 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
         uri.userInfo.isEmpty;
   }
 
+  String? _accessKeyOf(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.contains('://')) return null;
+    final key = SumiAccessKey.normalize(trimmed);
+    if (key.contains('://') || !SumiAccessKey.isValid(key)) return null;
+    return key;
+  }
+
+  bool _isAcceptedInput(String value) =>
+      _isSubscriptionUrl(value) || _accessKeyOf(value) != null;
+
   Future<String?> _readClipboardKey() async {
     try {
       final data = await Clipboard.getData('text/plain');
       final raw = data?.text;
       if (raw == null) return null;
       final value = raw.trim();
-      return _isSubscriptionUrl(value) ? value : null;
+      if (_isSubscriptionUrl(value)) return value;
+      return _accessKeyOf(value);
     } catch (_) {
       return null;
     }
@@ -152,11 +167,13 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final url = _input.text.trim();
-    if (!_isSubscriptionUrl(url)) {
+    final value = _input.text.trim();
+    final isUrl = _isSubscriptionUrl(value);
+    final key = isUrl ? null : _accessKeyOf(value);
+    if (!isUrl && key == null) {
       setState(
         () => _error =
-            'Вставьте полную HTTPS-ссылку подписки. Например: $sumiVpnKeyExample',
+            'Вставьте ссылку подписки или ключ доступа. Например: $sumiVpnKeyExample',
       );
       return;
     }
@@ -165,12 +182,16 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
       _error = null;
     });
     try {
-      final imported = await widget.controller.importText(url);
-      if (imported == 0 && mounted) {
-        setState(() {
-          _submitting = false;
-          _error = 'В подписке не найдено ни одного поддерживаемого сервера.';
-        });
+      if (isUrl) {
+        final imported = await widget.controller.importText(value);
+        if (imported == 0 && mounted) {
+          setState(() {
+            _submitting = false;
+            _error = 'В подписке не найдено ни одного поддерживаемого сервера.';
+          });
+        }
+      } else {
+        await widget.controller.activateAccessKey(key!);
       }
     } on VlessParseException catch (error) {
       if (mounted) {
@@ -201,7 +222,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
 
   @override
   Widget build(BuildContext context) {
-    final valid = _isSubscriptionUrl(_input.text);
+    final valid = _isAcceptedInput(_input.text);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return WinterScaffold(
       snowEnabled: widget.controller.snowEnabled,
@@ -256,7 +277,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                           ),
                           SizedBox(height: s(14)),
                           Text(
-                            'Вставьте ссылку подписки SumiVPN\nдля загрузки серверов',
+                            'Вставьте ссылку подписки или ключ\nSumiVPN для загрузки серверов',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: SumiColors.textSecondary,
@@ -293,7 +314,7 @@ class _KeyEntryScreenState extends State<KeyEntryScreen>
                                     autocorrect: false,
                                     enableSuggestions: false,
                                     enableIMEPersonalizedLearning: false,
-                                    keyboardType: TextInputType.url,
+                                    keyboardType: TextInputType.visiblePassword,
                                     textInputAction: TextInputAction.done,
                                     textCapitalization:
                                         TextCapitalization.none,

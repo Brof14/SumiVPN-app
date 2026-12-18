@@ -209,6 +209,68 @@ void main() {
       expect(servers[6].parameter('username'), 'user');
     });
 
+    test('parses a sing-box JSON subscription config', () {
+      final config = jsonEncode({
+        'log': {'level': 'warn'},
+        'outbounds': [
+          {'type': 'selector', 'tag': 'proxy', 'outbounds': ['auto']},
+          {
+            'type': 'vless',
+            'tag': '🇫🇮 Финляндия',
+            'server': 'fi.example.com',
+            'server_port': 443,
+            'uuid': '00000000-0000-4000-8000-000000000041',
+            'flow': 'xtls-rprx-vision',
+            'tls': {
+              'enabled': true,
+              'server_name': 'fi.example.com',
+              'reality': {
+                'enabled': true,
+                'public_key': 'publicKey',
+                'short_id': 'abcd',
+              },
+              'utls': {'enabled': true, 'fingerprint': 'chrome'},
+            },
+          },
+          {
+            'type': 'vless',
+            'tag': 'WS server',
+            'server': 'ws.example.com',
+            'server_port': 8443,
+            'uuid': '00000000-0000-4000-8000-000000000042',
+            'tls': {'enabled': true, 'server_name': 'ws.example.com'},
+            'transport': {
+              'type': 'ws',
+              'path': '/edge',
+              'headers': {'Host': 'cdn.example.com'},
+            },
+          },
+          {'type': 'direct', 'tag': 'direct'},
+        ],
+      });
+
+      final servers = VlessUriParser.parseMany(config);
+
+      expect(servers, hasLength(2));
+      final reality = servers.first;
+      expect(reality.protocol, 'vless');
+      expect(reality.name, '🇫🇮 Финляндия');
+      expect(reality.host, 'fi.example.com');
+      expect(reality.port, 443);
+      expect(reality.uuid, '00000000-0000-4000-8000-000000000041');
+      expect(reality.parameter('security'), 'reality');
+      expect(reality.parameter('pbk'), 'publicKey');
+      expect(reality.parameter('sid'), 'abcd');
+      expect(reality.parameter('sni'), 'fi.example.com');
+      expect(reality.parameter('fp'), 'chrome');
+      expect(reality.parameter('flow'), 'xtls-rprx-vision');
+      final ws = servers.last;
+      expect(ws.parameter('type'), 'ws');
+      expect(ws.parameter('path'), '/edge');
+      expect(ws.parameter('host'), 'cdn.example.com');
+      expect(ws.parameter('security'), 'tls');
+    });
+
     test('decodes a base64 subscription containing multiple protocols', () {
       const vless =
           'vless://00000000-0000-4000-8000-000000000031@a.example:443#A';

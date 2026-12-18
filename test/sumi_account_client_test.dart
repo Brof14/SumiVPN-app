@@ -111,6 +111,7 @@ void main() {
 
       expect(captured.url.toString(), 'https://sumibot.surf/sub/$key');
       expect(captured.headers['X-Access-Key'], key);
+      expect(captured.headers['User-Agent'], isNot(contains('sing-box')));
       expect(snapshot.servers, hasLength(2));
       expect(snapshot.servers.first.name, 'Finland');
       expect(snapshot.servers.last.name, 'Sweden');
